@@ -11,14 +11,23 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -58,6 +67,7 @@ private val PILL_HEIGHT = 38.dp
 
 /** How far beyond the pill a touch still takes it: 20 dp is too narrow for a finger. */
 private val PILL_REACH = 24.dp
+private val RAIL_MARGIN = 8.dp
 
 /**
  * The pill that opens the session's tools: light and frosted, 20 × 38 dp,
@@ -130,12 +140,9 @@ fun SessionPill(saved: HudPill, onOpen: () -> Unit, onMoved: (HudPill) -> Unit) 
 }
 
 /**
- * The rail of tools that the pill turns into, along the same edge at the
- * same height: the grip, which closes it, Keyboard, Trackpad, Apps,
- * Overview, Print Screen, the clipboard both ways, Stats, the settings
- * sheet and, apart and in red, Disconnect. Keyboard, Trackpad and Stats
- * show on Blue Tint while on. A tap beside the rail closes it, and that tap
- * does not reach the desktop.
+ * The pill opens a rail of labelled tools on the same edge, centred at its
+ * height where space permits. The tools scroll in short windows. A tap
+ * beside the rail closes it without reaching the desktop.
  */
 @Composable
 fun ToolRail(state: HudUiState, actions: HudActions, place: HudPill) {
@@ -143,7 +150,8 @@ fun ToolRail(state: HudUiState, actions: HudActions, place: HudPill) {
         val maxW = constraints.maxWidth
         val maxH = constraints.maxHeight
         var size by remember { mutableStateOf(IntSize.Zero) }
-        val margin = with(LocalDensity.current) { 8.dp.roundToPx() }
+        val margin = with(LocalDensity.current) { RAIL_MARGIN.roundToPx() }
+        val railHeight = (maxHeight - RAIL_MARGIN * 2).coerceAtLeast(0.dp)
         Column(
             Modifier
                 .offset {
@@ -153,30 +161,32 @@ fun ToolRail(state: HudUiState, actions: HudActions, place: HudPill) {
                     IntOffset(x, (pillY - size.height / 2f).roundToInt().coerceIn(margin, (maxH - size.height - margin).coerceAtLeast(margin)))
                 }
                 .onSizeChanged { size = it }
+                .widthIn(max = 220.dp).width(IntrinsicSize.Max).heightIn(max = railHeight)
                 .clip(DeskShape).background(frost()).border(1.dp, DeskTheme.colors.line, DeskShape)
                 // Touches on the rail stay with it.
                 .pointerInput(Unit) { detectTapGestures { } }
                 .padding(vertical = 6.dp, horizontal = 4.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             RailButton(R.drawable.ic_hud_grip, R.string.hud_close_tools, onClick = actions::close)
-            RailButton(R.drawable.ic_hud_keyboard, R.string.hud_keyboard, on = state.keyboardShown, onClick = actions::toggleKeyboard)
-            RailButton(R.drawable.ic_hud_mouse, R.string.hud_trackpad, on = state.trackpad, onClick = actions::toggleTrackpad)
-            RailButton(R.drawable.ic_hud_apps, R.string.hud_apps, onClick = actions::apps)
-            RailButton(R.drawable.ic_hud_overview, R.string.hud_overview, onClick = actions::overview)
-            // Android keeps the keyboard's Print Screen for its own screenshot; this is that key for the desktop.
-            RailButton(R.drawable.ic_hud_screenshot, R.string.hud_print_screen, onClick = actions::printScreen)
-            RailButton(R.drawable.ic_hud_send, R.string.hud_send_clipboard, onClick = actions::sendClipboard)
-            RailButton(R.drawable.ic_hud_get, R.string.hud_get_clipboard, onClick = actions::getClipboard)
-            RailButton(R.drawable.ic_hud_stats, R.string.hud_stats, on = state.statsShown, onClick = actions::toggleStats)
-            RailButton(R.drawable.ic_hud_settings, R.string.hud_settings, onClick = actions::openSettings)
-            HorizontalDivider(Modifier.width(28.dp).padding(vertical = 4.dp), color = DeskTheme.colors.line)
-            RailButton(R.drawable.ic_hud_disconnect, R.string.action_disconnect, tint = DeskTheme.colors.dangerText, onClick = actions::disconnect)
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                RailButton(R.drawable.ic_hud_keyboard, R.string.hud_keyboard, on = state.keyboardShown, onClick = actions::toggleKeyboard)
+                RailButton(R.drawable.ic_hud_mouse, R.string.hud_trackpad, on = state.trackpad, onClick = actions::toggleTrackpad)
+                RailButton(R.drawable.ic_hud_apps, R.string.hud_apps, onClick = actions::apps)
+                RailButton(R.drawable.ic_hud_overview, R.string.hud_overview, onClick = actions::overview)
+                // Android keeps the keyboard's Print Screen for its own screenshot; this is that key for the desktop.
+                RailButton(R.drawable.ic_hud_screenshot, R.string.hud_print_screen, onClick = actions::printScreen)
+                RailButton(R.drawable.ic_hud_send, R.string.hud_send_clipboard, onClick = actions::sendClipboard)
+                RailButton(R.drawable.ic_hud_get, R.string.hud_get_clipboard, onClick = actions::getClipboard)
+                RailButton(R.drawable.ic_hud_stats, R.string.hud_stats, on = state.statsShown, onClick = actions::toggleStats)
+                RailButton(R.drawable.ic_hud_settings, R.string.hud_settings, onClick = actions::openSettings)
+                HorizontalDivider(Modifier.padding(horizontal = 12.dp, vertical = 4.dp), color = DeskTheme.colors.line)
+                RailButton(R.drawable.ic_hud_disconnect, R.string.action_disconnect, tint = DeskTheme.colors.dangerText, onClick = actions::disconnect)
+            }
         }
     }
 }
 
-/** One tool: its icon, named for screen readers; a tool that switches something ([on] not null) sits on Blue Tint while on. */
+/** A labelled tool. Toggle state is exposed to accessibility services and shown on Blue Tint. */
 @Composable
 private fun RailButton(
     @DrawableRes icon: Int,
@@ -186,17 +196,17 @@ private fun RailButton(
     onClick: () -> Unit,
 ) {
     val active = on == true
-    val name = stringResource(label)
-    Box(
-        Modifier.size(48.dp).clip(RoundedCornerShape(14.dp))
+    val contentColor = if (active) DeskTheme.colors.link else tint
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp))
             .background(if (active) DeskTheme.colors.blueTint else Color.Transparent)
-            .clickable(onClickLabel = name, role = Role.Button, onClick = onClick)
-            .semantics {
-                contentDescription = name
-                if (on != null) selected = on
-            },
-        contentAlignment = Alignment.Center,
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { if (on != null) selected = on }
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(painterResource(icon), contentDescription = null, tint = if (active) DeskTheme.colors.link else tint, modifier = Modifier.size(22.dp))
+        Icon(painterResource(icon), contentDescription = null, tint = contentColor, modifier = Modifier.size(22.dp))
+        Text(stringResource(label), color = contentColor, style = MaterialTheme.typography.labelMedium)
     }
 }

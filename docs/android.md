@@ -910,15 +910,15 @@ session): DeskLink draws only its pill on a side edge, light and frosted,
 20 × 38 dp with a grip, and a touch within 24 dp of it still takes it
 (`SessionPill`). A tap on the pill opens the session's tools (`hudOpen`): a
 rail along the same edge, centred at the pill's height (`ToolRail`), with
-the grip, which closes it, then Keyboard, Trackpad, Apps (Win+A, GNOME's
-app grid), Overview (Win), Print Screen (the Print key, which Android keeps
-for its own screenshot), Send clipboard, Get clipboard, Stats, the session
-settings and, below a line and in red, Disconnect. Each is an icon named
-for screen readers; Keyboard, Trackpad and Stats sit on Blue Tint while
-on. Keyboard, Trackpad, Apps, Overview and Print Screen close the tools. A
-tap beside the rail closes it, and that tap does not reach the desktop.
+icons and labels for Close tools, Keyboard, Trackpad, Apps (Win+A, GNOME's
+app grid), Windows (Win, GNOME's overview), Screenshot (the desktop's Print
+Screen key), Clipboard to computer, Clipboard to tablet, Stats, Settings and,
+below a line and in red, Disconnect. The tools scroll in short windows.
+Keyboard, Trackpad and Stats sit on Blue Tint while on. Keyboard, Trackpad,
+Apps, Windows and Screenshot close the tools. A tap beside the rail closes
+it, and that tap does not reach the desktop.
 
-The rail's tune icon opens the settings sheet on the pill's side: 368 dp
+The rail's Settings button opens the settings sheet on the pill's side: 368 dp
 wide, the screen's full height less an 8 dp margin, frosted white with a
 1 dp edge. At the top are the host's name and one status line, a dot in
 the link grade's colour with the grade, round trip and frame rate ("●

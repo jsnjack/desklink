@@ -130,9 +130,9 @@ remembers the place; only the pill takes touches. Three fingers tapped
 anywhere open the tools too. Everything else appears when asked for and goes
 away again.
 
-- **Rail:** a tap turns the pill into a rail of tools along the same edge, at
-  the same height (keyboard, trackpad, apps, overview, clipboard, stats,
-  settings, disconnect). A tap on the desktop or the grip closes it.
+- **Rail:** a tap opens a rail of labelled icons along the same edge, at the
+  same height. The clipboard buttons name their destinations. A tap beside
+  the rail or on Close tools closes it.
 - **Settings sheet:** from the rail, a frosted sheet with Screen, Picture and
   Sound, and Disconnect at the bottom. Changes apply without disconnecting.
 - **Stats:** off by default. On, they start as a small translucent

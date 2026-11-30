@@ -4,8 +4,11 @@ import android.app.Application
 import android.content.ComponentName
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.longClick
@@ -13,6 +16,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import com.desklink.client.R
@@ -30,7 +34,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 
-/** The HUD sheet's rows on Robolectric: what a tap, a long press and a menu choice do. */
+/** The session's settings sheet and tool rail on Robolectric. */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w1205dp-h753dp-land-night-340dpi")
 class HudSheetTest {
@@ -104,6 +108,32 @@ class HudSheetTest {
         compose.onNodeWithText(app.getString(R.string.screen_mirror)).performClick()
         compose.onNodeWithText(app.getString(R.string.screen_own)).performClick()
         assertEquals(listOf("screen ${ScreenMode.MIRROR}"), actions.calls)
+    }
+
+    @Test
+    fun clipboardLabelsShowTheDestinationAndCopyInThatDirection() {
+        scenario.onActivity {
+            it.setContent { HudTheme { ToolRail(state, actions, HudPill(left = false, y = 0.5f)) } }
+        }
+        compose.onNodeWithText("Clipboard to computer").assertIsDisplayed().performClick()
+        compose.onNodeWithText("Clipboard to tablet").assertIsDisplayed().performClick()
+        assertEquals(listOf("send", "get"), actions.calls)
+    }
+
+    @Test
+    fun theRailScrollsInAShortWindowWithTheCloseToolVisible() {
+        scenario.onActivity {
+            it.setContent {
+                HudTheme {
+                    Box(Modifier.size(width = 320.dp, height = 240.dp)) {
+                        ToolRail(state, actions, HudPill(left = true, y = 0.9f))
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("Disconnect").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Close tools").assertIsDisplayed().performClick()
+        assertEquals(listOf("close"), actions.calls)
     }
 
     /** Records each call with its argument. */
