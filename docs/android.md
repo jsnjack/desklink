@@ -1117,12 +1117,12 @@ so turning it on there connects again; turning it off only stops the
 tablet playing, and the desk's speakers stay silent until the session
 ends. Each Opus packet is decoded by
 `MediaCodec` (`audio/opus`, configured with a generated OpusHead, 2.5 ms
-pre-skip and 80 ms seek pre-roll) and written to a `PERFORMANCE_MODE_LOW_LATENCY`
-`AudioTrack`. The track asks for a 100 ms buffer, room for the most the
-player queues and two packets, and if the device refuses it for 120 ms,
-then 240 ms; the delay comes from what is queued, not from the buffer's
-size. Playback starts once 30 ms is queued. After that `AudioCatchUp` keeps
-the queue near 40 ms: a Wi-Fi hiccup holds packets back and then delivers
+pre-skip and 80 ms seek pre-roll) and written to Android's standard media
+mixer through an `AudioTrack`. The mixer handles sample-rate conversion
+and mixes desktop sound with other media on the tablet. The track asks for
+a 100 ms buffer, with 120 ms and 240 ms fallbacks. Its start threshold is
+30 ms, so playback can start before the buffer fills. After that
+`AudioCatchUp` keeps the queue near 40 ms: a Wi-Fi hiccup holds packets back and then delivers
 them at once, and without catching up the queue would stay that much longer
 (near 80 ms) for the rest of the session. Every packet is decoded, so the
 Opus decoder's state stays whole; a decoded packet is then dropped rather

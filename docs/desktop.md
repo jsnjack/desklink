@@ -1105,6 +1105,10 @@ startup the daemon unloads every leftover `desklink_mic` remap and
 max-buffers=3 leaky-type=downstream ! opusdec plc=true ! audioconvert !
 audioresample ! audio/x-raw,rate=48000,channels=1 ! pulsesink
 device=desklink_mic_feed sync=false buffer-time=40000 latency-time=10000`.
+The stream's `node.dont-fallback`, `node.dont-reconnect` and `node.dont-move`
+properties pin it to the microphone feed in WirePlumber. If the feed
+disappears, the stream stops. Moving it to the default output could send
+the tablet's microphone back through Desk Sound and cause feedback.
 The UDP goroutine only puts each frame in a jitter buffer
 (`video/jitter.go`, ordered by the 16-bit counter); a playout goroutine
 hands the decoder one frame slot at a time, scheduled by the frames'

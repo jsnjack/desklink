@@ -16,7 +16,7 @@ import java.nio.ByteOrder
 
 /**
  * Plays the host's sound: 48 kHz stereo Opus in 10 ms packets. Each packet is
- * decoded as it arrives and written to a low-latency AudioTrack. Playback
+ * decoded as it arrives and written to Android's media mixer. Playback
  * starts once [PREBUFFER_MS] is queued, so the first network jitter does not
  * underrun; after that [AudioCatchUp] keeps the queue near 40 ms, dropping
  * silence (or, rarely, a packet of sound) after a hiccup has lengthened it,
@@ -88,7 +88,9 @@ class AudioPlayer {
             }
             if (t.state == AudioTrack.STATE_INITIALIZED) {
                 track = t
-                Log.d(TAG, "audio output: $ms ms buffer asked, ${t.bufferSizeInFrames * 1000L / RATE} ms given")
+                // The default threshold is the full track buffer, which can exceed AudioCatchUp's queue limit.
+                val startFrames = t.setStartThresholdInFrames(PREBUFFER_FRAMES)
+                Log.d(TAG, "audio output: ${t.bufferSizeInFrames * 1000L / RATE} ms buffer, ${startFrames * 1000L / RATE} ms to start, mode=${t.performanceMode}")
                 return
             }
             t.release()
@@ -112,7 +114,8 @@ class AudioPlayer {
                 .build(),
         )
         .setBufferSizeInBytes(bytes)
-        .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
+        // The fast mixer cannot resample a track when the output and stream rates differ.
+        .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_NONE)
         .setTransferMode(AudioTrack.MODE_STREAM)
         .build()
 
@@ -189,7 +192,7 @@ class AudioPlayer {
         }
         val n = t.write(buf, 0, size, AudioTrack.WRITE_NON_BLOCKING)
         if (n > 0) writtenFrames += n / BYTES_PER_FRAME
-        if (!playing && writtenFrames * 1000 / RATE >= PREBUFFER_MS) {
+        if (!playing && writtenFrames >= PREBUFFER_FRAMES) {
             t.play()
             playing = true
             Log.d(TAG, "audio: playing after $packets packets")
@@ -230,6 +233,7 @@ class AudioPlayer {
 
         /** Playback starts once this much is queued. */
         const val PREBUFFER_MS = 30L
+        private const val PREBUFFER_FRAMES = (PREBUFFER_MS * RATE / 1000).toInt()
         private const val INPUT_WAIT_US = 5_000L
         private const val OUTPUT_WAIT_US = 2_000L
         private const val STATUS_EVERY = 500L

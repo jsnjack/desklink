@@ -15,6 +15,7 @@ func TestMicrophonePipelineDescription(t *testing.T) {
 	for _, want := range []string{
 		"appsrc name=micsrc is-live=true", "leaky-type=downstream", "rate=48000,channels=1,channel-mapping-family=0",
 		"opusdec plc=true", "pulsesink device=desklink_mic_feed sync=false",
+		"node.dont-fallback=(string)true", "node.dont-reconnect=(string)true", "node.dont-move=(string)true",
 	} {
 		if !strings.Contains(desc, want) {
 			t.Errorf("pipeline %q lacks %q", desc, want)

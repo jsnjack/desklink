@@ -52,10 +52,12 @@ const (
 
 // MicrophonePipelineDescription decodes the client's Opus frames and plays
 // them on the PulseAudio sink device (served by PipeWire) without clock
-// sync, so each frame plays as the jitter buffer releases it. The output
-// keeps at most 40 ms.
+// sync, so each frame plays as the jitter buffer releases it. If the feed
+// is lost, routing the mic to the default output could send it back to the
+// client through Desk Sound.
 func MicrophonePipelineDescription(device string) string {
-	return micDecodeDescription() + fmt.Sprintf(" ! pulsesink device=%s sync=false buffer-time=40000 latency-time=10000", device)
+	return micDecodeDescription() + fmt.Sprintf(" ! pulsesink device=%s sync=false buffer-time=40000 latency-time=10000 "+
+		"stream-properties=props,node.dont-fallback=(string)true,node.dont-reconnect=(string)true,node.dont-move=(string)true", device)
 }
 
 func micDecodeDescription() string {
