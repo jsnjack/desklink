@@ -130,15 +130,14 @@ remembers the place; only the pill takes touches. Three fingers tapped
 anywhere open the tools too. Everything else appears when asked for and goes
 away again.
 
-![The pill, the rail, the settings sheet, the stats pill, the keyboard, trackpad, connecting and reconnecting](design/session.png)
-
 - **Rail:** a tap turns the pill into a rail of tools along the same edge, at
   the same height (keyboard, trackpad, apps, overview, clipboard, stats,
   settings, disconnect). A tap on the desktop or the grip closes it.
 - **Settings sheet:** from the rail, a frosted sheet with Screen, Picture and
   Sound, and Disconnect at the bottom. Changes apply without disconnecting.
-- **Stats:** off by default. On, they start as a small corner pill (dot, frame
-  rate, round trip); a tap opens the graphs panel.
+- **Stats:** off by default. On, they start as a small translucent
+  corner pill with a link-quality dot and the frame rate, such as "● 120".
+  A tap opens the graphs panel, which shows round-trip time in milliseconds.
 - **Keyboard:** Android's keyboard with a row of desktop keys above it (Esc,
   Tab, Ctrl, Alt, Super, arrows). Modifiers latch for the next key.
 - **Trackpad:** one line of help at the top for two seconds, then only the
@@ -148,6 +147,13 @@ away again.
   with what to check.
 - **Reconnecting:** the last frame stays, a little greyer, with one line at
   the top.
+
+<details>
+<summary>Original session sketches</summary>
+
+![The pill, the rail, the settings sheet, the stats pill, the keyboard, trackpad, connecting and reconnecting](design/session.png)
+
+</details>
 
 ## The laptop client
 

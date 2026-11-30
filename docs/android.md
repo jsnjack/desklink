@@ -1019,15 +1019,14 @@ that height, and the place is remembered; the rail and the sheet open on
 that side. Only the pill takes touches.
 
 The stats overlay (off by default; the rail's Stats turns it on) sits in
-the top-left corner as a small frosted pill with a 1 dp edge (`StatsPill`):
-a dot coloured by the link grade, the frame rate and the round trip, such
-as "● 120 · 9 ms". The grade comes from round
-trip and loss (Excellent under 30 ms and 0.5 %, Good under 80 ms and 2 %,
-Fair under 150 ms and 5 %, else Poor; the host starts adapting at 2 % loss),
-so the dot turns amber and red as the link suffers. A tap on the pill opens
-the details panel (`StatsPanel`, fed a `StatsDetails`) and a tap on the
-panel closes it. The panel shows the grade and four groups of labelled
-values:
+the top-left corner. The translucent pill (`StatsPill`) shows a dot coloured
+by the link grade and the frame rate, such as "● 120". The grade
+comes from round trip and loss (Excellent under 30 ms and 0.5 %, Good under
+80 ms and 2 %, Fair under 150 ms and 5 %, else Poor; the host starts adapting
+at 2 % loss), so the dot turns amber and red as the link suffers. A tap on
+the pill opens the details panel (`StatsPanel`, fed a `StatsDetails`) and a
+tap on the panel closes it. The panel shows the grade and four groups of
+labelled values:
 
 - **Link:** frame rate, bitrate, round trip, loss, the delay from capture on
   the host to the decoder releasing the frame to the screen, or with Sharper

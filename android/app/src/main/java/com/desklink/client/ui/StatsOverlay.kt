@@ -93,7 +93,7 @@ internal fun StatsOverlay(
     val stats by session.stats.collectAsStateWithLifecycle()
     var expanded by remember { mutableStateOf(false) }
     if (!expanded) {
-        StatsPill(stats.fps, stats.rttMs, stats.quality, onClick = { expanded = true }, modifier)
+        StatsPill(stats.fps, stats.quality, onClick = { expanded = true }, modifier)
         return
     }
     val maxFps by session.maxFps.collectAsStateWithLifecycle()
@@ -112,18 +112,17 @@ internal fun StatsOverlay(
 }
 
 /**
- * A dot in the link grade's colour, the frame rate and the round trip,
- * such as "● 120 · 9 ms", on a frosted pill with a 1 dp edge. It is drawn
- * without a Material Surface, which would swallow touches meant for the
- * desktop around it.
+ * A dot in the link grade's colour and the frame rate, such as "● 120".
+ * It is drawn without a Material Surface, which would swallow touches
+ * meant for the desktop around it.
  */
 @Composable
-fun StatsPill(fps: Int, rttMs: Int, quality: LinkQuality, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun StatsPill(fps: Int, quality: LinkQuality, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val (gradeRes, gradeColor) = gradeOf(quality)
     val description = stringResource(R.string.stats_pill_description, stringResource(gradeRes), fps)
     Row(
-        modifier.padding(8.dp).clip(PILL_SHAPE).background(colorResource(R.color.hud_scrim))
-            .border(1.dp, colorResource(R.color.hud_edge), PILL_SHAPE)
+        modifier.padding(8.dp).clip(PILL_SHAPE).background(colorResource(R.color.stats_pill_scrim))
+            .border(1.dp, colorResource(R.color.stats_pill_edge), PILL_SHAPE)
             .clickable(onClickLabel = stringResource(R.string.stats_show_details), onClick = onClick)
             .semantics { contentDescription = description }
             .padding(horizontal = 10.dp, vertical = 5.dp),
@@ -133,8 +132,8 @@ fun StatsPill(fps: Int, rttMs: Int, quality: LinkQuality, onClick: () -> Unit, m
         Spacer(Modifier.width(5.dp))
         // Tabular figures and room for three digits, so the pill keeps its width as the numbers change.
         Text(
-            stringResource(R.string.stats_pill, fps, rttMs), color = colorResource(R.color.hud_text), style = MaterialTheme.typography.labelMedium,
-            textAlign = TextAlign.End, modifier = Modifier.widthIn(min = 64.dp),
+            stringResource(R.string.stats_pill, fps), color = colorResource(R.color.hud_text), style = MaterialTheme.typography.labelMedium,
+            textAlign = TextAlign.End, modifier = Modifier.widthIn(min = 24.dp),
         )
     }
 }

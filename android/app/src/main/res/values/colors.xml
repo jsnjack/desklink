@@ -7,6 +7,8 @@
     <!-- Frosted white: 92 % rather than the design's 86 % with a blur, since
          the decoder's SurfaceView behind cannot be blurred. -->
     <color name="hud_scrim">#EBFFFFFF</color>
+    <color name="stats_pill_scrim">#A6FFFFFF</color>
+    <color name="stats_pill_edge">#66DEDDDA</color>
     <color name="bar_scrim">#EBF6F5F4</color>
     <color name="hud_edge">#FFDEDDDA</color>
     <color name="hud_text">#FF241F31</color>
