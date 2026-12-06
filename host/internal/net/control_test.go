@@ -891,7 +891,7 @@ func TestASendWaitingBehindAnotherGivesUpWithoutClosingTheConnection(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _ = ws.CloseNow() }()
+	defer func() { _ = ws.CloseNow() }() //nolint:errcheck // CloseNow on a cleanup path, like Close
 	ws.SetReadLimit(-1)
 	conn := wait(t, conns)
 

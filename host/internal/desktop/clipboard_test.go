@@ -59,7 +59,9 @@ echo $! >"`+dir+`/child"
 			return
 		}
 		if p, err := os.FindProcess(pid); err == nil {
-			_ = p.Kill()
+			if err := p.Kill(); err != nil && !errors.Is(err, os.ErrProcessDone) {
+				t.Logf("kill the serving child: %v", err)
+			}
 		}
 	})
 	c := NewClipboard("wayland-0")
@@ -154,7 +156,11 @@ func TestClipboardImageRoundTrip(t *testing.T) {
 	if err != nil || !bytes.Equal(got.PNG, other) || !changed {
 		t.Errorf("Read after another app copied an image = %d bytes, changed %v, %v; want the new image, changed", len(got.PNG), changed, err)
 	}
-	if _, changed, _ := c.Read(ctx, 1<<20); changed {
+	_, changed, err = c.Read(ctx, 1<<20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if changed {
 		t.Error("reading the same image again counts as a change")
 	}
 }

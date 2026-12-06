@@ -68,7 +68,10 @@ func TestConfirmAddsAnAnnouncedAddressOnlyWhenThePinnedHostAnswers(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	paired, _ := st.Add("Desk", "192.0.2.1", port)
+	paired, err := st.Add("Desk", "192.0.2.1", port)
+	if err != nil {
+		t.Fatal(err)
+	}
 	paired.PeerID, paired.PeerKey, paired.Fingerprint = "a", []byte{1}, fp
 	if err := st.Update(paired); err != nil {
 		t.Fatal(err)

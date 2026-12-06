@@ -145,7 +145,7 @@ func (f controlFixture) dial(t *testing.T, peer config.Peer) *websocket.Conn {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = ws.CloseNow() })
+	t.Cleanup(func() { _ = ws.CloseNow() }) //nolint:errcheck // CloseNow on a cleanup path, like Close
 	sendControl(t, ws, dlnet.MsgHello)
 	return ws
 }
@@ -198,7 +198,7 @@ func TestReplacingConnectionAnswersPings(t *testing.T) {
 	d, prev, ws := waitingConnection(t)
 	ctx := t.Context()
 	// The client reads the pongs only inside Read.
-	go func() { _, _, _ = ws.Read(ctx) }()
+	go func() { _, _, _ = ws.Read(ctx) }() //nolint:errcheck // reads only so pongs are processed; it fails when the test ends
 	for i := range 3 {
 		pingCtx, pingCancel := context.WithTimeout(ctx, 2*time.Second)
 		err := ws.Ping(pingCtx)

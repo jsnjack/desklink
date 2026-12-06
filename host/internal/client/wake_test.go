@@ -68,11 +68,16 @@ func TestCandidatesAndWithAddresses(t *testing.T) {
 func tlsHealth(t *testing.T, body string) (string, int, string) {
 	t.Helper()
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_, _ = w.Write([]byte(body))
+		if _, err := w.Write([]byte(body)); err != nil {
+			t.Logf("write health answer: %v", err)
+		}
 	}))
 	t.Cleanup(srv.Close)
 	host, portText, _ := strings.Cut(strings.TrimPrefix(srv.URL, "https://"), ":")
-	port, _ := strconv.Atoi(portText)
+	port, err := strconv.Atoi(portText)
+	if err != nil {
+		t.Fatal(err)
+	}
 	return host, port, crypto.Fingerprint(srv.Certificate().Raw)
 }
 
@@ -118,18 +123,27 @@ func TestAbsorbMergesTheSameMachine(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	home, _ := st.Add("Laptop", "192.168.178.32", 9443)
+	home, err := st.Add("Laptop", "192.168.178.32", 9443)
+	if err != nil {
+		t.Fatal(err)
+	}
 	home.Fingerprint, home.PeerID, home.PeerKey, home.MAC = "fp", "a", []byte{1}, "aa:bb:cc:dd:ee:ff"
 	home.Levels = map[string]Level{"wifi": {Width: 1920, Height: 1200, FPS: 60}}
 	if err := st.Update(home); err != nil {
 		t.Fatal(err)
 	}
-	other, _ := st.Add("Desktop", "192.168.178.11", 9443)
+	other, err := st.Add("Desktop", "192.168.178.11", 9443)
+	if err != nil {
+		t.Fatal(err)
+	}
 	other.Fingerprint = "other"
 	if err := st.Update(other); err != nil {
 		t.Fatal(err)
 	}
-	office, _ := st.Add("192.168.1.139", "192.168.1.139", 9443)
+	office, err := st.Add("192.168.1.139", "192.168.1.139", 9443)
+	if err != nil {
+		t.Fatal(err)
+	}
 	office.Fingerprint, office.PeerID, office.PeerKey = "FP", "b", []byte{2}
 	got, err := st.Absorb(office)
 	if err != nil {
@@ -183,7 +197,10 @@ func TestLearnKeepsChangesMadeMeanwhile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, _ := st.Add("Laptop", "192.168.178.32", 9443)
+	p, err := st.Add("Laptop", "192.168.178.32", 9443)
+	if err != nil {
+		t.Fatal(err)
+	}
 	p.PeerID, p.PeerKey, p.Fingerprint = "a", []byte{1}, "fp"
 	if err := st.Update(p); err != nil {
 		t.Fatal(err)
@@ -209,12 +226,18 @@ func TestLearnNeedsTheSavedPairing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	unpaired, _ := st.Add("Unpaired", "192.168.178.40", 9443)
+	unpaired, err := st.Add("Unpaired", "192.168.178.40", 9443)
+	if err != nil {
+		t.Fatal(err)
+	}
 	unpaired.Fingerprint = "announced"
 	if err := st.Update(unpaired); err != nil {
 		t.Fatal(err)
 	}
-	repaired, _ := st.Add("Re-paired", "192.168.178.41", 9443)
+	repaired, err := st.Add("Re-paired", "192.168.178.41", 9443)
+	if err != nil {
+		t.Fatal(err)
+	}
 	repaired.PeerID, repaired.PeerKey, repaired.Fingerprint = "b", []byte{2}, "new"
 	if err := st.Update(repaired); err != nil {
 		t.Fatal(err)
@@ -252,7 +275,9 @@ func TestReachPutsOffAnAddressWhereUDPFailed(t *testing.T) {
 		if local, ok := r.Context().Value(http.LocalAddrContextKey).(net.Addr); ok && strings.HasPrefix(local.String(), "127.0.0.2:") {
 			time.Sleep(200 * time.Millisecond)
 		}
-		_, _ = w.Write([]byte(`{"name":"desklinkd","hostname":"h"}`))
+		if _, err := w.Write([]byte(`{"name":"desklinkd","hostname":"h"}`)); err != nil {
+			t.Logf("write health answer: %v", err)
+		}
 	}))
 	ln, err := net.Listen("tcp4", "0.0.0.0:0")
 	if err != nil {

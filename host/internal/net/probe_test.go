@@ -47,7 +47,10 @@ func TestProbeVectors(t *testing.T) {
 
 func TestProbesThatDoNotAuthenticateGetNoReply(t *testing.T) {
 	id, key, nonce := probeVectorInputs()
-	req, _ := ProbeRequest(id, key, nonce)
+	req, err := ProbeRequest(id, key, nonce)
+	if err != nil {
+		t.Fatal(err)
+	}
 	known := func(got string) ([]byte, bool) { return key, got == id }
 	tampered := bytes.Clone(req)
 	tampered[len(tampered)-1] ^= 1
@@ -73,7 +76,10 @@ func TestProbesThatDoNotAuthenticateGetNoReply(t *testing.T) {
 			}
 		})
 	}
-	rep, _ := ProbeReply(req, known)
+	rep, err := ProbeReply(req, known)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if CheckProbeReply(rep, other, nonce) || CheckProbeReply(rep, key, bytes.Repeat([]byte{1}, ProbeNonceSize)) {
 		t.Error("a reply made with another key or for another nonce was accepted")
 	}

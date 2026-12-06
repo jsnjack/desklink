@@ -261,7 +261,10 @@ func TestTilePacketKeepsItsOwnFrameWhenTheOnesBeforeItDoNotFit(t *testing.T) {
 }
 
 func TestTilePacketRejectsACutRecord(t *testing.T) {
-	b, _ := hex.DecodeString(tilePacketVector)
+	b, err := hex.DecodeString(tilePacketVector)
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, n := range []int{0, 5, 21, len(b) - 1} {
 		if _, err := ParseTilePacket(b[:n]); err == nil {
 			t.Errorf("a packet cut to %d bytes parsed", n)

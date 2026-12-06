@@ -138,11 +138,16 @@ func TestPairingNeedsTheCertificateFingerprint(t *testing.T) {
 	var requests atomic.Int32
 	impostor := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		requests.Add(1)
-		_, _ = w.Write([]byte(`{"name":"desklinkd","addresses":["192.0.2.66"]}`))
+		if _, err := w.Write([]byte(`{"name":"desklinkd","addresses":["192.0.2.66"]}`)); err != nil {
+			t.Logf("write the impostor's answer: %v", err)
+		}
 	}))
 	defer impostor.Close()
 	host, portText, _ := strings.Cut(strings.TrimPrefix(impostor.URL, "https://"), ":")
-	port, _ := strconv.Atoi(portText)
+	port, err := strconv.Atoi(portText)
+	if err != nil {
+		t.Fatal(err)
+	}
 	real := startFakeHost(t)
 	st, err := OpenStore(filepath.Join(t.TempDir(), "hosts.json"))
 	if err != nil {

@@ -377,7 +377,9 @@ func TestTheSessionHistorySaysWhySessionsEnded(t *testing.T) {
 		}, ended, nil, "reconnected", EndLost},
 		{"the device was unpaired", func(c *testControl) *activeSession {
 			a, _, _ := mustAdmit(t, c, tablet)
-			_, _ = c.revoke(tablet.ID, func() error { c.reg.remove(tablet.ID); return nil })
+			if _, err := c.revoke(tablet.ID, func() error { c.reg.remove(tablet.ID); return nil }); err != nil {
+				t.Fatalf("revoke: %v", err)
+			}
 			return a
 		}, ended, nil, "device unpaired", EndNormal},
 		{"the daemon stopped", func(c *testControl) *activeSession { a, _, _ := mustAdmit(t, c, tablet); return a }, ended, nil, "desklinkd stopped", EndNormal},

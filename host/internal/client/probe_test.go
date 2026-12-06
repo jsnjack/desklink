@@ -22,8 +22,14 @@ func TestProbeUDP(t *testing.T) {
 	srv.ProbeKey = func(id string) ([]byte, bool) { return key, id == "tablet" }
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	go func() { _ = srv.Serve(ctx) }()
-	t.Cleanup(func() { _ = srv.Close() })
+	served := make(chan error, 1)
+	go func() { served <- srv.Serve(ctx) }()
+	t.Cleanup(func() {
+		_ = srv.Close()
+		if err := <-served; err != nil {
+			t.Errorf("Serve: %v", err)
+		}
+	})
 
 	pctx, pcancel := context.WithTimeout(ctx, 2*time.Second)
 	defer pcancel()

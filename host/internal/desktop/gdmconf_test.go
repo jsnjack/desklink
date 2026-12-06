@@ -106,7 +106,11 @@ TimedLoginDelay=10
 	if got := readConf(t, path); got != want {
 		t.Errorf("custom.conf:\n%s\nwant:\n%s", got, want)
 	}
-	if l, _ := ReadGDMLogin(path, "jsn"); l != (GDMLogin{Automatic: true, Timed: true, TimedDelay: 10}) {
+	l, err := ReadGDMLogin(path, "jsn")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if l != (GDMLogin{Automatic: true, Timed: true, TimedDelay: 10}) {
 		t.Errorf("read back %+v", l)
 	}
 	if err := SetGDMLogin(path, "jsn", true); err != nil {
@@ -122,7 +126,11 @@ func TestSetGDMLoginOnKeepsAChosenDelay(t *testing.T) {
 	if err := SetGDMLogin(path, "jsn", true); err != nil {
 		t.Fatal(err)
 	}
-	if l, _ := ReadGDMLogin(path, "jsn"); l.TimedDelay != 30 {
+	l, err := ReadGDMLogin(path, "jsn")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if l.TimedDelay != 30 {
 		t.Errorf("delay %d, want the 30 s already set", l.TimedDelay)
 	}
 }
@@ -145,7 +153,11 @@ func TestSetGDMLoginOnWithoutADaemonSection(t *testing.T) {
 		if err := SetGDMLogin(path, "jsn", true); err != nil {
 			t.Fatal(err)
 		}
-		if l, _ := ReadGDMLogin(path, "jsn"); !l.Automatic || !l.Timed {
+		l, err := ReadGDMLogin(path, "jsn")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !l.Automatic || !l.Timed {
 			t.Errorf("read back %+v", l)
 		}
 	})

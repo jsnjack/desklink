@@ -200,7 +200,10 @@ func TestPlanVirtual(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	deskLayout, _ := desk.CurrentLayout()
+	deskLayout, err := desk.CurrentLayout()
+	if err != nil {
+		t.Fatal(err)
+	}
 	if !(DisplayLayout{LayoutMode: 1, Logical: got.Logical[:2]}).Equal(deskLayout) {
 		t.Errorf("desk monitors must be where they were before: %+v", got.Logical[:2])
 	}

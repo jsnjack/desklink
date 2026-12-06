@@ -211,7 +211,10 @@ func (c *Clipboard) copy(ctx context.Context, mimeType string, data []byte) erro
 	cmd.Stdout, cmd.Stderr = out, out
 	if err := cmd.Run(); err != nil {
 		// ReadAt leaves the offset alone, which the child shares.
-		msg, _ := io.ReadAll(io.NewSectionReader(out, 0, wlCopyOutputLimit))
+		msg, rerr := io.ReadAll(io.NewSectionReader(out, 0, wlCopyOutputLimit))
+		if rerr != nil {
+			return fmt.Errorf("wl-copy: %w (read its output: %v)", err, rerr)
+		}
 		return fmt.Errorf("wl-copy: %w: %s", err, strings.TrimSpace(string(msg)))
 	}
 	return nil

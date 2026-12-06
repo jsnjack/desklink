@@ -83,7 +83,9 @@ var gdmLoginCmd = &cobra.Command{
 
 func init() {
 	gdmLoginCmd.Flags().StringVar(&gdmLoginUser, "user", "", "the user GDM logs in")
-	_ = gdmLoginCmd.MarkFlagRequired("user")
+	if err := gdmLoginCmd.MarkFlagRequired("user"); err != nil {
+		panic(fmt.Sprintf("mark --user required: %v", err))
+	}
 	rootCmd.AddCommand(autologinCmd, gdmLoginCmd)
 }
 

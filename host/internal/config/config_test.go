@@ -170,7 +170,11 @@ func TestStateStore(t *testing.T) {
 		if err := again.SetRelockSession(0); err != nil {
 			t.Fatal(err)
 		}
-		if after, _ := OpenState(path); after.RelockSession() != 0 {
+		after, err := OpenState(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if after.RelockSession() != 0 {
 			t.Errorf("relock session %d after clearing", after.RelockSession())
 		}
 	})
@@ -365,7 +369,11 @@ func TestSessionHistory(t *testing.T) {
 	if err := AppendSession(path, SessionRecord{Device: "Laptop"}); err != nil {
 		t.Fatalf("a history that cannot be parsed did not start over: %v", err)
 	}
-	if recs, _ := ReadSessions(path); len(recs) != 1 || recs[0].Device != "Laptop" {
+	recs, err = ReadSessions(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(recs) != 1 || recs[0].Device != "Laptop" {
 		t.Errorf("history after starting over = %+v", recs)
 	}
 }

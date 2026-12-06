@@ -69,7 +69,7 @@ func controlPair(t *testing.T) (*dlnet.ControlConn, *websocket.Conn) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = ws.CloseNow() })
+	t.Cleanup(func() { _ = ws.CloseNow() }) //nolint:errcheck // CloseNow on a cleanup path, like Close
 	ws.SetReadLimit(-1)
 	select {
 	case conn := <-conns:

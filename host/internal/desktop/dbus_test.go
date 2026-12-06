@@ -29,8 +29,14 @@ func privateBus(t *testing.T) string {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		_ = cmd.Process.Kill()
-		_ = cmd.Wait()
+		if err := cmd.Process.Kill(); err != nil {
+			t.Logf("kill dbus-daemon: %v", err)
+		}
+		// Wait reports the kill as an *exec.ExitError.
+		var exit *exec.ExitError
+		if err := cmd.Wait(); err != nil && !errors.As(err, &exit) {
+			t.Logf("wait for dbus-daemon: %v", err)
+		}
 	})
 	addr, err := bufio.NewReader(out).ReadString('\n')
 	if err != nil {

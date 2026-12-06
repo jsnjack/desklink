@@ -54,7 +54,11 @@ func TestLocalAPIListsAndRemovesPeers(t *testing.T) {
 	if _, err := c.RemovePeer(ctx, "bb22"); err == nil || !strings.Contains(err.Error(), ErrUnknownPeer.Error()) {
 		t.Errorf("removing twice: %v", err)
 	}
-	if peers, _ := c.Peers(ctx); len(peers) != 1 {
+	peers, err = c.Peers(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(peers) != 1 {
 		t.Errorf("%d peers left, want 1", len(peers))
 	}
 }
