@@ -24,6 +24,10 @@ DAEMON_LDFLAGS := -ldflags="-X main.Version=$(VERSION) -extldflags=-Wl,--export-
 .NOTPARALLEL: check android-check
 
 export PATH := $(PATH):$(shell go env GOPATH)/bin
+# GStreamer and GTK need cgo. Like a CGO flag, -trimpath would change the cache
+# key of every gotk4 package, so builds go without it (AGENTS.gtk.md,
+# "Packaging").
+export CGO_ENABLED := 1
 
 GST_CHECK = @pkg-config --exists gstreamer-1.0 gstreamer-app-1.0 gstreamer-video-1.0 gtk4 libadwaita-1 || { \
 	echo "GStreamer or GTK development files are missing. Install them with:"; \
@@ -32,11 +36,11 @@ GST_CHECK = @pkg-config --exists gstreamer-1.0 gstreamer-app-1.0 gstreamer-video
 
 test:
 	$(GST_CHECK)
-	cd host && CGO_ENABLED=1 go test ./...
+	cd host && go test ./...
 
 vet:
 	$(GST_CHECK)
-	cd host && CGO_ENABLED=1 go vet ./...
+	cd host && go vet ./...
 
 fmt:
 	@command -v goimports >/dev/null 2>&1 || { \
@@ -67,10 +71,10 @@ agents-size:
 build:
 	$(GST_CHECK)
 	@mkdir -p bin
-	cd host && CGO_ENABLED=1 go build $(DAEMON_LDFLAGS) -o ../bin/$(BINARY) ./cmd/desklinkd
+	cd host && go build $(DAEMON_LDFLAGS) -o ../bin/$(BINARY) ./cmd/desklinkd
 	@nm -D --defined-only bin/$(BINARY) | grep -qw pw_stream_dequeue_buffer || \
 	  { echo "bin/$(BINARY) does not export pw_stream_dequeue_buffer: clients would get the pointer in the video"; exit 1; }
-	cd host && CGO_ENABLED=1 go build $(LDFLAGS) -o ../bin/$(CLIENT) ./cmd/desklink
+	cd host && go build $(LDFLAGS) -o ../bin/$(CLIENT) ./cmd/desklink
 
 # The laptop client's GUI smoke test, on a private virtual screen, bus and
 # runtime directory, so nothing it starts reaches the desktop of whoever runs
