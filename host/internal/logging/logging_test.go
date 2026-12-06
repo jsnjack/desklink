@@ -60,3 +60,17 @@ func TestSetupWritesTraceFile(t *testing.T) {
 		t.Error("Tracing is false")
 	}
 }
+
+func TestSetupRefusesASymlinkedTraceFile(t *testing.T) {
+	dir := t.TempDir()
+	target, link := dir+"/target", dir+"/trace.log"
+	if err := os.Symlink(target, link); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Setup(false, true, link); err == nil {
+		t.Fatal("Setup followed a symlink to the trace file")
+	}
+	if _, err := os.Stat(target); !os.IsNotExist(err) {
+		t.Errorf("symlink target was created: %v", err)
+	}
+}

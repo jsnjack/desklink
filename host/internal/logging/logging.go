@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"syscall"
 )
 
 // LevelTrace is below Debug and only enabled by --trace.
@@ -20,7 +21,8 @@ type Logger struct {
 
 // Setup installs the default slog logger. Stderr gets warnings and errors,
 // or debug output with --debug. --trace additionally writes everything to
-// tracePath, truncated on every start; the two flags combine freely.
+// tracePath, truncated on every start and never opened through a symlink,
+// because /tmp is shared; the two flags combine freely.
 func Setup(debug, trace bool, tracePath string) (*Logger, error) {
 	stderrLevel := slog.LevelWarn
 	if debug {
@@ -29,7 +31,7 @@ func Setup(debug, trace bool, tracePath string) (*Logger, error) {
 	handlers := []slog.Handler{slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: stderrLevel})}
 	l := &Logger{close: func() error { return nil }}
 	if trace {
-		f, err := os.OpenFile(tracePath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
+		f, err := os.OpenFile(tracePath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC|syscall.O_NOFOLLOW, 0o600)
 		if err != nil {
 			return nil, fmt.Errorf("open trace log: %w", err)
 		}
