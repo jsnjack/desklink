@@ -140,6 +140,14 @@ release-apk:
 install: apk
 	adb install -r bin/$(APK)
 
+# The app's log on the connected tablet. The tag is read from LOG_TAG, the
+# app's one logcat tag, so the two cannot drift apart.
+LOG_TAG = $(shell sed -n 's/^const val LOG_TAG = "\(.*\)"/\1/p' android/app/src/main/java/com/desklink/client/LogTag.kt)
+logs:
+	@command -v adb >/dev/null 2>&1 || { echo "Install adb with: sudo dnf install android-tools"; exit 1; }
+	@test -n "$(LOG_TAG)" || { echo "LOG_TAG not found in android/app/src/main/java/com/desklink/client/LogTag.kt"; exit 1; }
+	adb logcat -s $(LOG_TAG)
+
 install-host: build
 	install -Dm755 bin/$(BINARY) $(HOME)/.local/bin/$(BINARY)
 	install -Dm644 host/deploy/desklinkd.service $(HOME)/.config/systemd/user/desklinkd.service
@@ -226,4 +234,4 @@ clean:
 
 .NOTPARALLEL: release
 
-.PHONY: test vet fmt lint agents-size build smoke check apk android-check screenshots release-apk install install-host install-laptop rpm release-artifacts release-preflight release standards publish-apk clean
+.PHONY: test vet fmt lint agents-size build smoke check apk android-check screenshots release-apk install logs install-host install-laptop rpm release-artifacts release-preflight release standards publish-apk clean

@@ -1381,7 +1381,7 @@ make apk            # bin/desklink.apk
 make android-check  # APK, JVM tests, lint
 make install        # adb install -r bin/desklink.apk
 make screenshots    # the main page, stats overlay and HUD as PNGs in bin/screenshots
-adb logcat -s DeskLink
+make logs           # adb logcat -s DeskLink, the app's one tag (LOG_TAG)
 ```
 
 Devices tested: none yet; the JVM tests cover the protocol, crypto, frame
