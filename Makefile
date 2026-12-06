@@ -205,11 +205,17 @@ install-laptop: build
 	install -Dm644 host/deploy/com.desklink.Client-symbolic.svg $(HOME)/.local/share/icons/hicolor/symbolic/apps/com.desklink.Client-symbolic.svg
 	@echo "Video needs the GStreamer GTK sink: sudo dnf install gstreamer1-plugin-gtk4"
 
+# --fail keeps an HTTP error page from replacing a convention file.
+# scripts/headless-gui.sh is the standard wrapper unchanged, so it is refreshed
+# too; stop fetching it once it needs a local change.
+STANDARDS_URL := https://raw.githubusercontent.com/jsnjack/standards/master
+STANDARDS     := AGENTS.universal.md AGENTS.go.md AGENTS.gtk.md AGENTS.android.md .golangci.yml
 standards:
-	curl -fsSL https://raw.githubusercontent.com/jsnjack/standards/master/AGENTS.universal.md -o AGENTS.universal.md
-	curl -fsSL https://raw.githubusercontent.com/jsnjack/standards/master/AGENTS.go.md -o AGENTS.go.md
-	curl -fsSL https://raw.githubusercontent.com/jsnjack/standards/master/AGENTS.android.md -o AGENTS.android.md
-	curl -fsSL https://raw.githubusercontent.com/jsnjack/standards/master/headless-gui.sh -o scripts/headless-gui.sh && chmod +x scripts/headless-gui.sh
+	@for f in $(STANDARDS); do \
+	  curl -fsSL "$(STANDARDS_URL)/$$f" -o "$$f.tmp" && mv "$$f.tmp" "$$f" || { rm -f "$$f.tmp"; exit 1; }; \
+	done
+	@f=scripts/headless-gui.sh; \
+	  curl -fsSL "$(STANDARDS_URL)/headless-gui.sh" -o "$$f.tmp" && chmod +x "$$f.tmp" && mv "$$f.tmp" "$$f" || { rm -f "$$f.tmp"; exit 1; }
 
 clean:
 	rm -rf bin/ rpmbuild/ $(DIST)

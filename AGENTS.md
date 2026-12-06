@@ -1,6 +1,6 @@
 # AGENTS.md
 
-> See [AGENTS.universal.md](./AGENTS.universal.md), [AGENTS.go.md](./AGENTS.go.md) and [AGENTS.android.md](./AGENTS.android.md) for shared conventions.
+> See [AGENTS.universal.md](./AGENTS.universal.md), [AGENTS.go.md](./AGENTS.go.md), [AGENTS.gtk.md](./AGENTS.gtk.md) (the laptop client) and [AGENTS.android.md](./AGENTS.android.md) for shared conventions.
 > Refresh: `make standards`
 
 ---
