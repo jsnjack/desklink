@@ -15,6 +15,7 @@ import android.os.Looper
 import android.os.Process
 import android.util.Log
 import android.view.Surface
+import com.desklink.client.LOG_TAG
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -181,7 +182,7 @@ class GuidedRenderer(
             thread.quitSafely()
         }
         if (!posted || Looper.myLooper() == thread.looper) return
-        if (!done.await(RELEASE_WAIT_MS, TimeUnit.MILLISECONDS)) Log.w(TAG, "renderer release still running")
+        if (!done.await(RELEASE_WAIT_MS, TimeUnit.MILLISECONDS)) Log.w(LOG_TAG, "renderer release still running")
     }
 
     private fun setUp() {
@@ -276,7 +277,7 @@ class GuidedRenderer(
         st.setOnFrameAvailableListener(frameAvailable, handler)
         surfaceTexture = st
         inputSurface = Surface(st)
-        Log.i(TAG, "GPU renderer ready at ${width}x$height, ${if (timed) "GPU" else "CPU"} timing")
+        Log.i(LOG_TAG, "GPU renderer ready at ${width}x$height, ${if (timed) "GPU" else "CPU"} timing")
     }
 
     /** Sets the uniforms of [YUV_INPUT][GuidedShaders.YUV_INPUT] that never change; returns uMap's location. */
@@ -403,7 +404,7 @@ class GuidedRenderer(
 
     private fun judge(renderNanos: Long) {
         budget.record(renderNanos, System.nanoTime())?.let { second ->
-            Log.d(TAG, "render: ${second.frames} frames, mean ${second.meanMicros} µs, max ${second.maxMicros} µs, ${second.slowFrames} slow")
+            Log.d(LOG_TAG, "render: ${second.frames} frames, mean ${second.meanMicros} µs, max ${second.maxMicros} µs, ${second.slowFrames} slow")
             onSecond(second, timed)
         }
         if (budget.exhausted) {
@@ -420,7 +421,7 @@ class GuidedRenderer(
     private fun tearDown() {
         surfaceTexture?.setOnFrameAvailableListener(null)
         if (context != EGL14.EGL_NO_CONTEXT && surface != EGL14.EGL_NO_SURFACE) {
-            runCatching { overlay?.release() }.onFailure { Log.w(TAG, "overlay release", it) }
+            runCatching { overlay?.release() }.onFailure { Log.w(LOG_TAG, "overlay release", it) }
         }
         inputSurface?.release()
         inputSurface = null
@@ -472,7 +473,6 @@ class GuidedRenderer(
     private fun hasExtension(list: String, name: String): Boolean = list.split(' ').contains(name)
 
     private companion object {
-        const val TAG = "DeskLink"
         const val START_WAIT_MS = 2000L
         const val RELEASE_WAIT_MS = 1000L
         const val QUERIES = 4

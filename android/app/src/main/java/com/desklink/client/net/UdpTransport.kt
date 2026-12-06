@@ -1,6 +1,7 @@
 package com.desklink.client.net
 
 import android.util.Log
+import com.desklink.client.LOG_TAG
 import com.desklink.client.crypto.PacketCipher
 import com.desklink.client.crypto.SessionCrypto
 import com.desklink.client.model.AudioPacket
@@ -261,7 +262,7 @@ class UdpTransport(
                 }
                 _samples.tryEmit(next)
                 // Share logs then holds how the stream went, not only how it started.
-                if (++tick % LOG_EVERY == 0) Log.i(TAG, "stream: ${next.summary()}")
+                if (++tick % LOG_EVERY == 0) Log.i(LOG_TAG, "stream: ${next.summary()}")
             }
         }
     }
@@ -347,7 +348,7 @@ class UdpTransport(
         try {
             sender.execute(task)
         } catch (e: RejectedExecutionException) {
-            Log.d(TAG, "transport closed, dropping a send")
+            Log.d(LOG_TAG, "transport closed, dropping a send")
         }
     }
 
@@ -375,10 +376,10 @@ class UdpTransport(
             val dg = send.seal(header, payload)
             socket.send(DatagramPacket(dg, dg.size))
         } catch (e: java.io.IOException) {
-            Log.d(TAG, "send failed: ${e.message}")
+            Log.d(LOG_TAG, "send failed: ${e.message}")
         } catch (e: RuntimeException) {
             // A bad packet must not kill the sender thread and with it the app.
-            Log.w(TAG, "send failed", e)
+            Log.w(LOG_TAG, "send failed", e)
         }
     }
 
@@ -398,7 +399,7 @@ class UdpTransport(
             } catch (e: SocketException) {
                 return
             } catch (e: java.io.IOException) {
-                Log.d(TAG, "receive failed: ${e.message}")
+                Log.d(LOG_TAG, "receive failed: ${e.message}")
                 continue
             }
             if (closed) return
@@ -451,7 +452,6 @@ class UdpTransport(
     }
 
     companion object {
-        private const val TAG = "DeskLink"
         private const val SOCKET_BUFFER = 4 shl 20
         private const val TELEMETRY_INTERVAL_MS = 250L
         private const val KEEPALIVE_INTERVAL_MS = 2000L

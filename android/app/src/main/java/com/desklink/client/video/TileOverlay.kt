@@ -3,6 +3,7 @@ package com.desklink.client.video
 import android.opengl.GLES30
 import android.util.Log
 import android.view.Choreographer
+import com.desklink.client.LOG_TAG
 import com.desklink.client.model.TileWire
 import java.nio.ByteBuffer
 
@@ -77,7 +78,7 @@ class TileOverlay(
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, framebuffer)
         GLES30.glFramebufferTexture2D(GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0, GLES30.GL_TEXTURE_2D, texture, 0)
         val status = GLES30.glCheckFramebufferStatus(GLES30.GL_FRAMEBUFFER)
-        if (status != GLES30.GL_FRAMEBUFFER_COMPLETE) Log.w(TAG, "tile texture is not renderable: 0x${status.toString(16)}")
+        if (status != GLES30.GL_FRAMEBUFFER_COMPLETE) Log.w(LOG_TAG, "tile texture is not renderable: 0x${status.toString(16)}")
         GLES30.glClearColor(0f, 0f, 0f, 0f)
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
@@ -149,9 +150,5 @@ class TileOverlay(
         animating = false
         mask.reset()
         if (layer.textureLost()) onLost()
-    }
-
-    private companion object {
-        const val TAG = "DeskLink"
     }
 }

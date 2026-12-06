@@ -12,6 +12,7 @@ import android.media.audiofx.AcousticEchoCanceler
 import android.media.audiofx.AudioEffect
 import android.media.audiofx.NoiseSuppressor
 import android.util.Log
+import com.desklink.client.LOG_TAG
 import com.desklink.client.model.Wire
 
 /**
@@ -85,11 +86,11 @@ class MicCapture(
             c.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
             c.start()
             r.startRecording()
-            Log.d(TAG, "microphone: capturing with ${c.name}, echo canceller ${AcousticEchoCanceler.isAvailable()}")
+            Log.d(LOG_TAG, "microphone: capturing with ${c.name}, echo canceller ${AcousticEchoCanceler.isAvailable()}")
             capture(r, c)
         } catch (e: Exception) {
             // SecurityException, IllegalStateException, IOException from the codec.
-            Log.w(TAG, "microphone stopped", e)
+            Log.w(LOG_TAG, "microphone stopped", e)
             if (running) onFailure(e.message ?: e.toString())
         } finally {
             effects.forEach { it.release() }
@@ -153,7 +154,6 @@ class MicCapture(
     }
 
     companion object {
-        private const val TAG = "DeskLink"
         private const val RATE = 48000
         private const val BYTES_PER_SAMPLE = 2
 

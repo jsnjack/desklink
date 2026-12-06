@@ -5,6 +5,7 @@ import android.hardware.display.DisplayManager
 import android.os.PowerManager
 import android.util.Log
 import android.view.Display
+import com.desklink.client.LOG_TAG
 
 /**
  * Reads the tablet's panel: the refresh rate of its current mode, the
@@ -26,14 +27,12 @@ class PanelWatch(context: Context) {
             PanelState(mode.refreshRate, max, power?.isPowerSaveMode == true)
         }
     } catch (e: RuntimeException) {
-        Log.d(TAG, "read the panel's mode: ${e.message}")
+        Log.d(LOG_TAG, "read the panel's mode: ${e.message}")
         null
     }
 
     /** Panel helpers shared with the activity and the stream screen. */
     companion object {
-        private const val TAG = "DeskLink"
-
         /** The display's fastest mode at its current resolution, which streaming asks for. */
         fun highestMode(d: Display): Display.Mode? {
             val current = d.mode

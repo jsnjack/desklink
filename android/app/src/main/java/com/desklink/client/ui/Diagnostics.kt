@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.PowerManager
 import android.os.Process
 import android.view.Display
+import com.desklink.client.LOG_TAG
 import com.desklink.client.video.HardwareDecoder
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -44,8 +45,6 @@ import java.io.IOException
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
-
-private const val LOG_TAG = "DeskLink"
 
 /** The newest lines of this process's log that logcat reads, before the report keeps only the DeskLink ones that fit. */
 private const val LOG_LINES = 2000

@@ -9,6 +9,7 @@ import android.os.HandlerThread
 import android.os.Looper
 import android.util.Log
 import android.view.Surface
+import com.desklink.client.LOG_TAG
 import com.desklink.client.net.EncodedFrame
 import com.desklink.client.net.FrameSink
 import java.util.ArrayDeque
@@ -69,18 +70,18 @@ class HardwareDecoder(
                 if (info.size > 0 && info.presentationTimeUs > 0) onShown(info.presentationTimeUs)
             } catch (e: IllegalStateException) {
                 // The codec left the executing state; onError or fail() rebuilds it.
-                Log.w(TAG, "release output buffer", e)
+                Log.w(LOG_TAG, "release output buffer", e)
                 fail()
             }
         }
 
         override fun onError(codec: MediaCodec, e: MediaCodec.CodecException) {
-            Log.w(TAG, "decoder error, recoverable=${e.isRecoverable} transient=${e.isTransient}", e)
+            Log.w(LOG_TAG, "decoder error, recoverable=${e.isRecoverable} transient=${e.isTransient}", e)
             if (e.isTransient) onNeedKeyframe() else fail()
         }
 
         override fun onOutputFormatChanged(codec: MediaCodec, format: MediaFormat) {
-            Log.d(TAG, "decoder output format $format")
+            Log.d(LOG_TAG, "decoder output format $format")
         }
     }
 
@@ -95,7 +96,7 @@ class HardwareDecoder(
         val name = hardwareDecoder(mime) ?: throw IllegalStateException("no hardware decoder for $mime")
         val started = DecoderSetup.withFewerOptions(
             refused = { options, e ->
-                Log.w(TAG, "decoder $name refused the setup with ${options.joinToString { it.label }.ifEmpty { "no options" }}: ${e.message}")
+                Log.w(LOG_TAG, "decoder $name refused the setup with ${options.joinToString { it.label }.ifEmpty { "no options" }}: ${e.message}")
             },
             // No option explains hardware that is still taken.
             optionsMayExplain = { !isBusy(it) },
@@ -104,7 +105,7 @@ class HardwareDecoder(
         synchronized(lock) { codec = c }
         val r = describe(name, mime, started.options, c)
         report = r
-        Log.i(TAG, "decoding $mime with ${r.describe()}")
+        Log.i(LOG_TAG, "decoding $mime with ${r.describe()}")
     }
 
     private fun startCodec(name: String, format: MediaFormat): MediaCodec {
@@ -114,7 +115,7 @@ class HardwareDecoder(
             c.configure(format, surface, null, 0)
             c.start()
         } catch (e: Exception) {
-            runCatching { c.release() }.onFailure { Log.d(TAG, "release unstarted decoder: ${it.message}") }
+            runCatching { c.release() }.onFailure { Log.d(LOG_TAG, "release unstarted decoder: ${it.message}") }
             throw e
         }
         return c
@@ -148,7 +149,7 @@ class HardwareDecoder(
         val vendor = try {
             c.supportedVendorParameters.sorted()
         } catch (e: RuntimeException) {
-            Log.d(TAG, "decoder vendor parameters: ${e.message}")
+            Log.d(LOG_TAG, "decoder vendor parameters: ${e.message}")
             emptyList()
         }
         val (capability, detail) = capability(name, mime, width, height, fps)
@@ -167,7 +168,7 @@ class HardwareDecoder(
             }
         }
         if (hung) {
-            Log.w(TAG, "the decoder took no input for ${HangWatch.HANG_MS} ms while frames arrived; rebuilding it")
+            Log.w(LOG_TAG, "the decoder took no input for ${HangWatch.HANG_MS} ms while frames arrived; rebuilding it")
             fail()
         }
     }
@@ -190,7 +191,7 @@ class HardwareDecoder(
             feedLocked(c)
         } catch (e: IllegalStateException) {
             // Covers CodecException: the codec left the executing state.
-            Log.w(TAG, "decoder rejected input", e)
+            Log.w(LOG_TAG, "decoder rejected input", e)
             fail()
         }
     }
@@ -212,7 +213,7 @@ class HardwareDecoder(
             val index = freeInputs.removeFirst()
             val buf = c.getInputBuffer(index) ?: continue
             if (frame.data.size > buf.capacity()) {
-                Log.w(TAG, "frame of ${frame.data.size} bytes exceeds the input buffer")
+                Log.w(LOG_TAG, "frame of ${frame.data.size} bytes exceeds the input buffer")
                 c.queueInputBuffer(index, 0, 0, frame.captureMicros, 0)
                 hang.inputTaken()
                 onNeedKeyframe()
@@ -240,20 +241,19 @@ class HardwareDecoder(
         }
         val done = CountDownLatch(1)
         val posted = handler.post {
-            runCatching { c?.stop() }.onFailure { Log.d(TAG, "stop decoder: ${it.message}") }
-            runCatching { c?.release() }.onFailure { Log.d(TAG, "release decoder: ${it.message}") }
+            runCatching { c?.stop() }.onFailure { Log.d(LOG_TAG, "stop decoder: ${it.message}") }
+            runCatching { c?.release() }.onFailure { Log.d(LOG_TAG, "release decoder: ${it.message}") }
             done.countDown()
             thread.quitSafely()
         }
         // A second release finds the thread gone; the decoder's own thread cannot wait for itself.
         if (!posted || Looper.myLooper() == thread.looper) return
-        if (!done.await(RELEASE_WAIT_MS, TimeUnit.MILLISECONDS)) Log.w(TAG, "decoder release still running")
+        if (!done.await(RELEASE_WAIT_MS, TimeUnit.MILLISECONDS)) Log.w(LOG_TAG, "decoder release still running")
     }
 
     private fun nowMs(): Long = System.nanoTime() / 1_000_000
 
     companion object {
-        private const val TAG = "DeskLink"
         private const val OPERATING_RATE = 120
         private const val MAX_INPUT_SIZE = 8 shl 20
         private const val MAX_PENDING = 30
@@ -321,7 +321,7 @@ class HardwareDecoder(
                 DecoderCapability(caps.areSizeAndRateSupported(width, height, fps.toDouble()), points?.let { covering != null }, measured) to detail
             }
         } catch (e: RuntimeException) {
-            Log.d(TAG, "decoder capabilities of $name: ${e.message}")
+            Log.d(LOG_TAG, "decoder capabilities of $name: ${e.message}")
             null to ""
         }
 

@@ -7,6 +7,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.core.content.FileProvider
+import com.desklink.client.LOG_TAG
 import com.desklink.client.model.ClipboardImages
 import com.desklink.client.model.readAtMost
 import android.net.ConnectivityManager
@@ -298,7 +299,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             .build()
         connectivity?.let { cm ->
             runCatching { cm.registerBestMatchingNetworkCallback(physical, meteredWatch, Handler(Looper.getMainLooper())) }
-                .onFailure { Log.d(TAG, "cannot watch whether the network is metered: ${it.message}") }
+                .onFailure { Log.d(LOG_TAG, "cannot watch whether the network is metered: ${it.message}") }
         }
     }
 
@@ -442,7 +443,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             override fun onDiscoveryStarted(serviceType: String) = Unit
             override fun onDiscoveryStopped(serviceType: String) = Unit
             override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {
-                Log.d(TAG, "mDNS discovery failed to start: $errorCode")
+                Log.d(LOG_TAG, "mDNS discovery failed to start: $errorCode")
                 discovery = null
             }
 
@@ -499,7 +500,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 // The stored port: that is what connecting to this address will use.
                 runCatching { ControlClient(getApplication(), n.ip, known.port, known.fingerprint).health() }
-                    .onFailure { Log.d(TAG, "announced address ${n.ip} of ${known.name} did not answer with its certificate: ${it.message}") }
+                    .onFailure { Log.d(LOG_TAG, "announced address ${n.ip} of ${known.name} did not answer with its certificate: ${it.message}") }
                     .getOrNull() ?: return@launch
                 val current = _profiles.value.firstOrNull { it.id == known.id } ?: return@launch
                 if (n.ip !in current.candidates()) replace(current.withAddresses(current.ip, listOf(n.ip)))
@@ -726,7 +727,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             ControlClient(getApplication(), reached.ip, reached.port, p.fingerprint).forget(token)
         }
     }.exceptionOrNull()?.let { e ->
-        Log.w(TAG, "forget this tablet on the host", e)
+        Log.w(LOG_TAG, "forget this tablet on the host", e)
         e.message ?: e.toString()
     }
 
@@ -917,7 +918,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         checkHealth(it)
                     }
             } catch (e: Exception) {
-                Log.w(TAG, "pairing failed", e)
+                Log.w(LOG_TAG, "pairing failed", e)
                 say(str(R.string.msg_pair_failed, e.message ?: e.toString()))
             } finally {
                 _pairing.value = false
@@ -1098,7 +1099,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         mapper.scrollSpeed = settings.scrollSpeed
         currentProfile = p
         s.setForeground(foreground)
-        runCatching { wifiLock?.acquire() }.onFailure { Log.d(TAG, "Wi-Fi lock: ${it.message}") }
+        runCatching { wifiLock?.acquire() }.onFailure { Log.d(LOG_TAG, "Wi-Fi lock: ${it.message}") }
         _session.value = s
         _hudOpen.value = false
         stage(ConnectStage.PICTURE, StageState.Running(SystemClock.elapsedRealtime()))
@@ -1330,7 +1331,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
     } catch (e: Exception) {
-        Log.w(TAG, "read the clipboard image", e)
+        Log.w(LOG_TAG, "read the clipboard image", e)
         ClipPng.Failed(e.message ?: e.toString())
     }
 
@@ -1348,7 +1349,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 dir.listFiles()?.forEach { it.delete() }
                 val file = java.io.File(dir, "clipboard-${System.currentTimeMillis()}.png").apply { writeBytes(png) }
                 FileProvider.getUriForFile(app, fileAuthority, file)
-            }.onFailure { Log.w(TAG, "save the clipboard image from the host", it) }.getOrNull()
+            }.onFailure { Log.w(LOG_TAG, "save the clipboard image from the host", it) }.getOrNull()
         } ?: return
         lastClipboard = null
         clipboard().setPrimaryClip(ClipData.newUri(app.contentResolver, "DeskLink", uri))
@@ -1406,14 +1407,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val p = panelWatch.sample()
             _panel.value = p
             if (p != null && p != logged) {
-                Log.i(TAG, "panel: ${p.hz} Hz, highest ${p.maxHz} Hz, power saving ${if (p.powerSave) "on" else "off"}")
+                Log.i(LOG_TAG, "panel: ${p.hz} Hz, highest ${p.maxHz} Hz, power saving ${if (p.powerSave) "on" else "off"}")
                 logged = p
             }
             if (p != null && s.state.value is StreamSession.State.Streaming) {
                 val shown = judge.sample(SystemClock.uptimeMillis(), p, lastTouchMs)
                 val cap = PanelRateJudge.maxFps(shown, streamFps())
                 if (cap != s.maxFps.value) {
-                    Log.i(TAG, if (cap > 0) "panel shows $shown Hz: asking the host for at most $cap fps" else "panel shows $shown Hz: lifting the frame-rate cap")
+                    Log.i(LOG_TAG, if (cap > 0) "panel shows $shown Hz: asking the host for at most $cap fps" else "panel shows $shown Hz: lifting the frame-rate cap")
                     s.setMaxFps(cap)
                 }
             }
@@ -1432,7 +1433,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     companion object {
-        private const val TAG = "DeskLink"
         private const val WOL_PORT = 9
 
         /** How often the panel is sampled during a session. */

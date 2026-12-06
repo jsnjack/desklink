@@ -7,6 +7,7 @@ import android.util.Log
 import android.webkit.MimeTypeMap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.desklink.client.LOG_TAG
 import com.desklink.client.R
 import com.desklink.client.crypto.SessionCrypto
 import com.desklink.client.model.HostProfile
@@ -123,7 +124,7 @@ class ShareViewModel(app: Application) : AndroidViewModel(app) {
                         if (!c.isNull(1)) size = c.getLong(1)
                     }
                 }
-            }.onFailure { Log.d(TAG, "describe a shared file: ${it.message}") }
+            }.onFailure { Log.d(LOG_TAG, "describe a shared file: ${it.message}") }
             val extension = runCatching { resolver.getType(source.uri) }.getOrNull()
                 ?.let { MimeTypeMap.getSingleton().getExtensionFromMimeType(it) }
             ShareItem(id, source, SharedNames.clean(display ?: source.uri.lastPathSegment, extension), size)
@@ -188,7 +189,7 @@ class ShareViewModel(app: Application) : AndroidViewModel(app) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.w(TAG, "send a shared file", e)
+            Log.w(LOG_TAG, "send a shared file", e)
             setStatus(item.id, ShareStatus.Failed(e.message ?: e.toString()))
         }
     }
@@ -227,8 +228,6 @@ class ShareViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private companion object {
-        const val TAG = "DeskLink"
-
         /** Progress is shown in steps of this many bytes. */
         const val PROGRESS_STEP = 256 * 1024L
     }

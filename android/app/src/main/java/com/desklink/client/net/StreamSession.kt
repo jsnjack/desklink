@@ -2,6 +2,7 @@ package com.desklink.client.net
 
 import android.content.Context
 import android.util.Log
+import com.desklink.client.LOG_TAG
 import com.desklink.client.R
 import android.view.Surface
 import com.desklink.client.audio.AudioPlayer
@@ -492,7 +493,7 @@ class StreamSession(
         }
         when (val r = images.add(c)) {
             is ImagePart.Done -> _hostClipboardImage.tryEmit(r.png)
-            is ImagePart.Dropped -> Log.d(TAG, "clipboard image from the host dropped: ${r.reason}")
+            is ImagePart.Dropped -> Log.d(LOG_TAG, "clipboard image from the host dropped: ${r.reason}")
             ImagePart.Pending -> Unit
         }
     }
@@ -664,7 +665,7 @@ class StreamSession(
         } else {
             context.getString(R.string.err_no_media, l.ip, port)
         }
-        Log.w(TAG, "media path: $reason")
+        Log.w(LOG_TAG, "media path: $reason")
         if (!everArrived) {
             mediaFailed += l.ip
             mediaFailure = reason
@@ -722,7 +723,7 @@ class StreamSession(
             d.start()
             _decoderReport.value = d.report
         } catch (e: Exception) {
-            Log.e(TAG, "decoder start failed", e)
+            Log.e(LOG_TAG, "decoder start failed", e)
             d.release()
             if (HardwareDecoder.isBusy(e)) {
                 // A hung codec's release may still be running: neither the
@@ -780,7 +781,7 @@ class StreamSession(
     }
 
     private fun drawDirectly(reason: String) {
-        Log.w(TAG, "sharper colours off for this session, drawing directly: $reason")
+        Log.w(LOG_TAG, "sharper colours off for this session, drawing directly: $reason")
         guidedOffReason = reason
         _rendering.value = VideoRendering.FellBack(reason)
         applyTiles()
@@ -921,11 +922,11 @@ class StreamSession(
     private fun replaceFailedDecoder(failed: HardwareDecoder) {
         if (decoder.get() !== failed) return
         if (!rebuilds.allow(SystemClock.elapsedRealtime())) {
-            Log.w(TAG, "the decoder failed again after ${RebuildLimit.MAX_REBUILDS} rebuilds within ${RebuildLimit.WINDOW_MS / 60_000} minutes")
+            Log.w(LOG_TAG, "the decoder failed again after ${RebuildLimit.MAX_REBUILDS} rebuilds within ${RebuildLimit.WINDOW_MS / 60_000} minutes")
             fail(context.getString(R.string.err_decoder_keeps_failing))
             return
         }
-        Log.w(TAG, "replacing the failed decoder")
+        Log.w(LOG_TAG, "replacing the failed decoder")
         restartDecoder()
     }
 
@@ -1008,7 +1009,7 @@ class StreamSession(
         try {
             val pacer = ImagePacer(queued = control::queued, open = { link?.control === control && !closing })
             if (!pacer.send(parts) { control.send(MsgType.CLIPBOARD, it) }) {
-                Log.d(TAG, "clipboard image to the host given up: the connection changed or stalled")
+                Log.d(LOG_TAG, "clipboard image to the host given up: the connection changed or stalled")
             }
         } finally {
             imageGoing.set(false)
@@ -1138,7 +1139,7 @@ class StreamSession(
     }
 
     private fun fail(message: String) {
-        Log.w(TAG, "session failed: $message")
+        Log.w(LOG_TAG, "session failed: $message")
         // A pending reconnect attempt ends the retry loop with this failure.
         attempt?.cancel()
         _state.value = State.Failed(message)
@@ -1179,8 +1180,6 @@ class StreamSession(
     }
 
     companion object {
-        private const val TAG = "DeskLink"
-
         /** The longest the input sender waits for OkHttp to write text to the socket. */
         private const val TEXT_WRITE_WAIT_MS = 100L
 

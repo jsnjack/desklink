@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.desklink.client.LOG_TAG
 import com.desklink.client.R
 import com.desklink.client.audio.MicPolicy
 import com.desklink.client.input.InputView
@@ -211,7 +212,7 @@ private fun hintHighestRate(surface: Surface, display: Display?) {
     try {
         surface.setFrameRate(hz, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT)
     } catch (e: IllegalArgumentException) {
-        Log.d("DeskLink", "frame-rate hint of $hz Hz refused: ${e.message}")
+        Log.d(LOG_TAG, "frame-rate hint of $hz Hz refused: ${e.message}")
     }
 }
 

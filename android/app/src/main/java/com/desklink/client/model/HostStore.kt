@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import androidx.annotation.StringRes
 import androidx.core.content.edit
+import com.desklink.client.LOG_TAG
 import com.desklink.client.R
 import com.desklink.client.crypto.KeystoreVault
 import com.desklink.client.input.TouchMode
@@ -158,11 +159,11 @@ class HostStore(context: Context) {
         return try {
             ProtocolJson.decodeFromString(listSerializer, raw)
         } catch (e: kotlinx.serialization.SerializationException) {
-            Log.e(TAG, "saved hosts are unreadable; kept as $KEY_UNREADABLE", e)
+            Log.e(LOG_TAG, "saved hosts are unreadable; kept as $KEY_UNREADABLE", e)
             prefs.edit { putString(KEY_UNREADABLE, raw) }
             emptyList()
         } catch (e: IllegalArgumentException) {
-            Log.e(TAG, "saved hosts are unreadable; kept as $KEY_UNREADABLE", e)
+            Log.e(LOG_TAG, "saved hosts are unreadable; kept as $KEY_UNREADABLE", e)
             prefs.edit { putString(KEY_UNREADABLE, raw) }
             emptyList()
         }
@@ -194,7 +195,7 @@ class HostStore(context: Context) {
     fun settings(profileId: String): HostSettings =
         prefs.getString(settingsKey(profileId), null)?.let {
             runCatching { HostSettings.Storage.decodeFromString(HostSettings.serializer(), it) }
-                .onFailure { e -> Log.e(TAG, "settings of host $profileId are unreadable; using the shared ones", e) }
+                .onFailure { e -> Log.e(LOG_TAG, "settings of host $profileId are unreadable; using the shared ones", e) }
                 .getOrNull()
         } ?: sharedSettings()
 
@@ -313,6 +314,5 @@ class HostStore(context: Context) {
         private const val KEY_PILL_Y = "hud_pill_y"
         private const val DEFAULT_PILL_Y = 0.06f
         private const val KEY_UNREADABLE = "profiles_unreadable"
-        private const val TAG = "DeskLink"
     }
 }

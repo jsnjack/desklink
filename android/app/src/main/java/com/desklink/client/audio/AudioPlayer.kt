@@ -10,6 +10,7 @@ import android.os.HandlerThread
 import android.os.Process
 import android.os.SystemClock
 import android.util.Log
+import com.desklink.client.LOG_TAG
 import com.desklink.client.model.AudioPacket
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -46,7 +47,7 @@ class AudioPlayer {
             try {
                 open()
             } catch (e: Exception) {
-                Log.e(TAG, "audio output failed to start", e)
+                Log.e(LOG_TAG, "audio output failed to start", e)
                 close()
             }
         }
@@ -83,18 +84,18 @@ class AudioPlayer {
                 buildTrack(maxOf(minBuffer, BYTES_PER_MS * ms))
             } catch (e: Exception) {
                 failure = e
-                Log.w(TAG, "audio output with a $ms ms buffer failed: ${e.message}")
+                Log.w(LOG_TAG, "audio output with a $ms ms buffer failed: ${e.message}")
                 continue
             }
             if (t.state == AudioTrack.STATE_INITIALIZED) {
                 track = t
                 // The default threshold is the full track buffer, which can exceed AudioCatchUp's queue limit.
                 val startFrames = t.setStartThresholdInFrames(PREBUFFER_FRAMES)
-                Log.d(TAG, "audio output: ${t.bufferSizeInFrames * 1000L / RATE} ms buffer, ${startFrames * 1000L / RATE} ms to start, mode=${t.performanceMode}")
+                Log.d(LOG_TAG, "audio output: ${t.bufferSizeInFrames * 1000L / RATE} ms buffer, ${startFrames * 1000L / RATE} ms to start, mode=${t.performanceMode}")
                 return
             }
             t.release()
-            Log.w(TAG, "audio output with a $ms ms buffer did not initialise")
+            Log.w(LOG_TAG, "audio output with a $ms ms buffer did not initialise")
         }
         throw IllegalStateException("no audio output could be created", failure)
     }
@@ -125,7 +126,7 @@ class AudioPlayer {
             val t = track
             val queued = t?.let { queuedMs(it) } ?: 0
             Log.d(
-                TAG,
+                LOG_TAG,
                 "audio: $packets packets, $decoded decoded, $dropped dropped, $caughtUp dropped to catch up, " +
                     "${writtenFrames * 1000 / RATE} ms written, $queued ms queued, ${t?.underrunCount ?: 0} underruns, playing=$playing",
             )
@@ -150,7 +151,7 @@ class AudioPlayer {
             c.queueInputBuffer(index, 0, p.data.size, p.captureMicros, 0)
             drain(c)
         } catch (e: IllegalStateException) {
-            Log.w(TAG, "audio decoder failed; sound stops", e)
+            Log.w(LOG_TAG, "audio decoder failed; sound stops", e)
             close()
         }
     }
@@ -195,7 +196,7 @@ class AudioPlayer {
         if (!playing && writtenFrames >= PREBUFFER_FRAMES) {
             t.play()
             playing = true
-            Log.d(TAG, "audio: playing after $packets packets")
+            Log.d(LOG_TAG, "audio: playing after $packets packets")
         }
     }
 
@@ -203,7 +204,7 @@ class AudioPlayer {
         try {
             codec?.stop()
         } catch (e: IllegalStateException) {
-            Log.d(TAG, "stop audio decoder: ${e.message}")
+            Log.d(LOG_TAG, "stop audio decoder: ${e.message}")
         }
         codec?.release()
         codec = null
@@ -211,7 +212,7 @@ class AudioPlayer {
             try {
                 it.stop()
             } catch (e: IllegalStateException) {
-                Log.d(TAG, "stop audio track: ${e.message}")
+                Log.d(LOG_TAG, "stop audio track: ${e.message}")
             }
             it.release()
         }
@@ -219,7 +220,6 @@ class AudioPlayer {
     }
 
     companion object {
-        private const val TAG = "DeskLink"
         private const val RATE = 48000
         private const val CHANNELS = 2
         private const val BYTES_PER_FRAME = 2 * CHANNELS
