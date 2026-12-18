@@ -131,7 +131,7 @@ Primary screen and Screens Off are remembered too and go out in every
 `hello` as `primary` and `desk_off`: a computer where the tablet is an
 extra monitor at the desk keeps GNOME's top bar on the desk, and one where
 the desk's screens were turned off has them turned off again as the next
-own-screen session starts.
+session starts, mirroring or not.
 
 While the network the tablet's data crosses is metered (mobile data, a
 phone's hotspot; `NET_CAPABILITY_NOT_METERED` absent), the main page
@@ -191,8 +191,8 @@ segments and **Quality** as "Auto ›" with the preset in a few words under
 it ("Adapts to the connection"), the menu listing every preset with its
 explanation; then **Desk Sound**, **Exact Text** (disabled with "Needs
 Sharp Colour" while that is off) and **Screens Off** ("Turns the desk's
-monitors off", disabled with "Only with Second Desk or Auto" while the
-host mirrors). **All settings ›** opens the host's settings page. At the
+monitors off", in every Screen mode). **All settings ›** opens the host's
+settings page. At the
 bottom is the page's one main action, full width: **Connect**, which wakes
 a host that does not answer, **Try again** after a failure, or **Pair**
 for an unpaired host; beside it **⋯** holds the less common actions:
@@ -239,10 +239,10 @@ in portrait. "‹ DeskLink" goes back above the big title, which is the
 computer's name, and its settings follow on white cards in the order a
 session meets them. **When I Connect**: Screen as Auto, Second Desk and
 Mirror segments with the chosen mode's explanation, Quality ("Auto ›" with
-the preset in a few words), Desk Sound and Tablet Mic, which asks for the
-permission the first time as the HUD does. **Second Desk**, left out while
-the computer mirrors: Scale with − and + in 25 % steps and ✓ at 100 % and
-200 %, Primary screen and Screens Off. **Picture**: Codec, AV1 or HEVC, AV1
+the preset in a few words), Screens Off, Desk Sound and Tablet Mic, which
+asks for the permission the first time as the HUD does. **Second Desk**,
+left out while the computer mirrors: Scale with − and + in 25 % steps and ✓
+at 100 % and 200 %, and Primary screen. **Picture**: Codec, AV1 or HEVC, AV1
 disabled with a line saying why without a hardware decoder; Sharp Colour;
 Exact Text, disabled with "Needs Sharp Colour" while that is off. **Input**:
 Touch, Tap to click or Trackpad; Trackpad speed, only in trackpad mode;
@@ -966,12 +966,14 @@ a dropped link asks for it too.
   host reports `primary` in `session`, so a host that cannot move the
   primary shows no switch that does nothing). A 0.27.0 host leaves
   `primary` out while it is false, so with that host the switch shows only
-  while it is on: update the host together with the app. **Desk screens
-  off** (`desk`, saved and sent in each `hello` as `desk_off`) turns the
-  desk's monitors off, so GNOME moves every window onto the tablet's
-  screen, and on again, which puts them back; it shows only when the host
-  reports `desk_off`, so not for a session that found the desk locked,
-  which keeps it dark.
+  while it is on: update the host together with the app. **Screens Off**
+  (`desk`, saved and sent in each `hello` as `desk_off`) turns the desk's
+  monitors off, so GNOME moves every window onto the tablet's screen, and
+  on again, which puts them back; while mirroring, the host shows a
+  stand-in of the monitor's size instead (docs/desktop.md). It shows only
+  when the host reports `desk_off`, so not for a session that found the
+  desk locked, which keeps it dark, nor while mirroring on hosts before
+  0.85.
 - **Picture**: **Quality**, a menu of the presets with their explanations;
   **Codec**, AV1 or HEVC, showing the codec the stream runs in, AV1
   disabled without a hardware decoder; **Sharp Colour**, which starts

@@ -170,6 +170,7 @@ private fun whenIConnect(s: HostSettings, actions: HostSettingsActions): Rows = 
             minHeight = ROW,
         )
     },
+    { SwitchRow(stringResource(R.string.label_desk_off), stringResource(R.string.desk_off_setting_explain), s.deskOff, actions::setDeskOff, minHeight = ROW) },
     { SwitchRow(stringResource(R.string.label_sound), null, s.sound, actions::setSound, minHeight = ROW) },
     { SwitchRow(stringResource(R.string.label_mic), stringResource(R.string.mic_explain), s.mic, actions::setMic, minHeight = ROW) },
 )
@@ -182,7 +183,6 @@ private fun secondDesk(s: HostSettings, actions: HostSettingsActions): Rows = li
         }
     },
     { SwitchRow(stringResource(R.string.label_primary), stringResource(R.string.primary_setting_explain), s.primary, actions::setPrimary, minHeight = ROW) },
-    { SwitchRow(stringResource(R.string.label_desk_off), stringResource(R.string.desk_off_setting_explain), s.deskOff, actions::setDeskOff, minHeight = ROW) },
 )
 
 private fun picture(state: HostSettingsUiState, actions: HostSettingsActions): Rows {

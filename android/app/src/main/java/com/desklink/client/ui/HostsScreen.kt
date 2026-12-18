@@ -302,9 +302,8 @@ private fun Details(item: HostItem, state: HostsUiState, actions: HostsActions, 
                     },
                     {
                         SwitchRow(
-                            stringResource(R.string.label_desk_off),
-                            stringResource(if (s.screen == ScreenMode.MIRROR) R.string.desk_off_needs_second else R.string.desk_off_short),
-                            s.deskOff, { actions.setDeskOff(p, it) }, enabled = s.screen != ScreenMode.MIRROR, minHeight = LIST_ROW,
+                            stringResource(R.string.label_desk_off), stringResource(R.string.desk_off_short),
+                            s.deskOff, { actions.setDeskOff(p, it) }, minHeight = LIST_ROW,
                         )
                     },
                 ),

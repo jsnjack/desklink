@@ -127,9 +127,10 @@ Ctrl+Alt+Shift+Q disconnects. [Laptop client guide](docs/laptop.md)
   top bar and a readable scale. **Mirror** shows the desk monitor closest
   to the tablet's shape. The automatic screen setting gives you Second Desk
   when the desk is locked and mirrors a monitor when someone is using it.
-- **Screens Off** blanks the desk monitors during a Second Desk session.
-  DeskLink brings them back when you leave and moves windows from the
-  tablet's monitor back to the desk.
+- **Screens Off** turns the desk monitors off while you are connected, so
+  an empty desk uses less power and shows nothing. It works with Second Desk
+  and with Mirror. DeskLink turns them back on when you leave and moves the
+  windows back to the desk.
 - **Exact Text** sends exact pixels for still parts of the screen, such as
   a page you are reading. **Sharp Colour** uses the tablet GPU to restore
   colour edges that video compression softens, including syntax highlighting.

@@ -291,8 +291,8 @@ const (
 )
 
 // showHostSettings opens the settings of p's sessions, grouped as on the
-// tablet: When I Connect (the quality preset, codec, screen and Laptop
-// Mic), Second Desk (primary screen and Screens Off) and When I Leave
+// tablet: When I Connect (the quality preset, codec, screen, Screens Off and
+// Laptop Mic), Second Desk (primary screen) and When I Leave
 // (keep-awake and lock-after). Each change is saved at once; the stream
 // view's settings dialog changes the same ones during a session. Under them
 // are p's addresses and certificate, Pair Again and Forget.
@@ -339,6 +339,8 @@ func (w *window) showHostSettings(p client.Profile) {
 	whenConnect.Add(combo("Screen", labels(len(screenChoices), func(i int) string { return screenChoices[i].label }),
 		max(slices.IndexFunc(screenChoices, func(c struct{ id, label string }) bool { return c.id == set.Screen }), 0),
 		func(i int) { save("screen choice", func(s *client.Settings) { s.Screen = screenChoices[i].id }) }))
+	whenConnect.Add(switchRow(screensOffTitle, "Turns the desk's monitors off while you are connected, so every window comes to the laptop until they turn on again", set.DeskOff,
+		func(off bool) { save("Screens Off choice", func(s *client.Settings) { s.DeskOff = off }) }))
 	whenConnect.Add(switchRow(laptopMicTitle, laptopMicHint, set.Mic,
 		func(on bool) { save("Laptop Mic choice", func(s *client.Settings) { s.Mic = on }) }))
 
@@ -347,8 +349,6 @@ func (w *window) showHostSettings(p client.Profile) {
 	own.SetDescription("When the computer gives this laptop a screen of its own")
 	own.Add(switchRow("Primary screen", "Top bar and overview on the laptop; off keeps them at the desk", !set.PrimaryOnDesk,
 		func(on bool) { save("primary screen choice", func(s *client.Settings) { s.PrimaryOnDesk = !on }) }))
-	own.Add(switchRow(screensOffTitle, "Turns the desk's monitors off, so every window comes to the laptop until they turn on again", set.DeskOff,
-		func(off bool) { save("Screens Off choice", func(s *client.Settings) { s.DeskOff = off }) }))
 
 	whenLeave := adw.NewPreferencesGroup()
 	whenLeave.SetTitle("When I Leave")

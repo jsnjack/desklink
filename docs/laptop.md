@@ -189,8 +189,9 @@ LAN, or through the FRITZ!Box WireGuard VPN from the office.
      (`scale`); its subtitle says why 100 % and 200 % are sharpest (GNOME
      stretches XWayland apps at the others). **Primary screen** keeps GNOME's top bar and overview on the
      laptop's screen, where the host puts them by default; turned off, they
-     go back to the desk (`primary`), and **Screens Off** moves every
-     window there until the desk's monitors turn on again (`desk`); both are
+     go back to the desk (`primary`), and **Screens Off**, also while
+     mirroring, moves every window there until the desk's monitors turn on
+     again (`desk`); both are
      saved for the host and sent in later hellos (`primary`, `desk_off`),
      and each appears only while the host's `session` message includes it. **Keep awake after disconnect** (Off, 1 h, 4 h, ∞ until
      a client connects again, or Sleep, which suspends the computer 20 s
@@ -254,8 +255,8 @@ without connecting; then the list is checked again, so the row offers
 Connect. Connect also wakes a computer that does not answer.
 
 A computer's settings dialog groups its settings as the tablet does:
-**When I Connect** (Quality, Codec, Screen and Laptop Mic), **Second Desk**
-(Primary screen and Screens Off) and **When I Leave** (Keep awake after
+**When I Connect** (Quality, Codec, Screen, Screens Off and Laptop Mic),
+**Second Desk** (Primary screen) and **When I Leave** (Keep awake after
 disconnect and Lock the desk when I disconnect). It ends with its
 **Connection**: the addresses it is known at, its certificate fingerprint,
 **Pair Again…** (**Pair…** when it is not paired) and **Forget…**.

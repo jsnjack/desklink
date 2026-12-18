@@ -264,7 +264,8 @@ private fun ScreenSection(screen: HudScreen, actions: HudActions) {
             }
         }
         // Only hosts that can move GNOME's primary monitor report primary, and
-        // only sessions beside an unlocked desk may switch the desk off.
+        // only hosts that may switch the desk off report it: not under the own
+        // screen of a desk found locked, nor while mirroring before 0.85.
         screen.primary?.let { on ->
             Tip(stringResource(R.string.primary_explain)) {
                 SwitchRow(stringResource(R.string.label_primary), stringResource(R.string.hud_primary_short), on, actions::setPrimary, minHeight = ROW)

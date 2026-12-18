@@ -260,7 +260,6 @@
         <item quantity="other">%1$d of %2$d computers online</item>
     </plurals>
     <string name="desk_off_short">Turns the desk\'s monitors off</string>
-    <string name="desk_off_needs_second">Only with Second Desk or Auto</string>
     <string name="preset_auto_short_explain">Adapts to the connection</string>
     <string name="preset_sharp_short_explain">The finest detail, never adapting</string>
     <string name="preset_crisp_short_explain">Fine detail at 120 fps</string>
@@ -328,7 +327,7 @@
     <string name="test_connection_explain">Asks each address and shows which one answers</string>
     <string name="action_forget_named">Forget %1$s</string>
     <string name="primary_setting_explain">Second Desk gets the top bar and overview</string>
-    <string name="desk_off_setting_explain">Turns the desk\'s monitors off during Second Desk, so every window comes to the tablet</string>
+    <string name="desk_off_setting_explain">Turns the desk\'s monitors off while you are connected, so every window comes to the tablet</string>
     <string name="metered_notice">Metered network: a session uses about 400 MB an hour</string>
     <string name="metered_title">Metered network</string>
     <string name="settings_picture">Picture</string>
