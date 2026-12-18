@@ -132,8 +132,8 @@ func TestStreamScreen(t *testing.T) {
 		if last.CaptureWidth != 0 || last.NodeID != f.s.capture.NodeID {
 			t.Errorf("the pipeline runs %+v, want the mirror's cast without the own screen's size", last)
 		}
-		if p, d := f.s.primaryState(), f.s.deskOffState(); p != nil || d != nil {
-			t.Errorf("session info offers primary %v and desk %v while mirroring, want neither", p, d)
+		if p, d := f.s.primaryState(), f.s.deskOffState(); p != nil || d == nil || *d {
+			t.Errorf("session info offers primary %v and desk off %v while mirroring, want no primary and the desk on, which the client may turn off", p, d)
 		}
 		if f.s.ctx.Err() != nil {
 			t.Error("the session ended")
@@ -148,15 +148,6 @@ func TestStreamScreen(t *testing.T) {
 		{
 			name: "the own screen beside an unlocked desk gives way to a mirrored monitor",
 			log:  []string{"stop cast", "Mutter lays out the desk", "record DP-5"},
-		},
-		{
-			name: "desk monitors the client turned off come back on before the own screen goes",
-			before: func(t *testing.T, s *session) {
-				if _, err := s.switchDesk(s.ctx, true); err != nil {
-					t.Fatal(err)
-				}
-			},
-			log: []string{"apply DP-5 eDP-1 Meta-0", "stop cast", "Mutter lays out the desk", "record DP-5"},
 		},
 		{
 			// As a client that asks to mirror from the start sees it.
@@ -182,6 +173,23 @@ func TestStreamScreen(t *testing.T) {
 		})
 	}
 
+	t.Run("with the desk's monitors off the own screen gives way to a stand-in for the monitor", func(t *testing.T) {
+		f, m := ownScreenFixture(t, false)
+		if _, err := f.s.switchDesk(f.s.ctx, true); err != nil {
+			t.Fatal(err)
+		}
+		m.log = nil
+		if err := f.s.switchStream(f.s.ctx, withScreen(dlnet.ScreenMirror, "DP-5")); err != nil {
+			t.Fatal(err)
+		}
+		// The desk comes on before the own screen goes, so Mutter always
+		// has a monitor, then goes off again for the stand-in.
+		want := []string{"apply DP-5 eDP-1 Meta-0", "stop cast", "Mutter lays out the desk", "record virtual", "apply Meta-0"}
+		if !slices.Equal(m.log, want) {
+			t.Errorf("did %q, want %q", m.log, want)
+		}
+		standingIn(t, f, m, "DP-5", 2560, 1440, 1)
+	})
 	t.Run("a mirrored monitor gives way to the own screen, primary beside the desk", func(t *testing.T) {
 		f, m := mirrorFixture(t)
 		f.s.scale = 2 // the hello's default
@@ -282,7 +290,9 @@ func TestRememberedChoices(t *testing.T) {
 		{"none: the own screen takes the primary", false, dlnet.Hello{}, nil, false},
 		{"primary left on the desk", false, dlnet.Hello{Primary: new(false)}, new(false), false},
 		{"desk monitors off, which the client may turn on again", false, dlnet.Hello{DeskOff: true}, nil, true},
-		{"a desk found locked stays dark whatever the client remembers", true, dlnet.Hello{DeskOff: true}, nil, false},
+		// The own screen keeps such a desk dark anyway (keepsDeskDark); a
+		// mirrored monitor gets a stand-in.
+		{"a desk found locked keeps the choice for a mirrored monitor", true, dlnet.Hello{DeskOff: true}, nil, true},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

@@ -560,3 +560,29 @@ func TestMonitorOn(t *testing.T) {
 		}
 	}
 }
+
+func TestShownSize(t *testing.T) {
+	turned := arranged()
+	turned.Logical[1].Transform = 1 // the panel turned to portrait
+	cases := []struct {
+		name      string
+		layout    DisplayLayout
+		connector string
+		w, h      int32
+		scale     float64
+		ok        bool
+	}{
+		{"a monitor's mode and its logical monitor's scale", arranged(), "eDP-1", 2560, 1600, 1.3333333, true},
+		{"a rotated monitor shows the desktop on its side", turned, "eDP-1", 1600, 2560, 1.3333333, true},
+		{"a monitor that is off shows nothing", deskOff(), "DP-5", 0, 0, 0, false},
+		{"an unknown monitor shows nothing", arranged(), "HDMI-1", 0, 0, 0, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			w, h, scale, ok := stateOf(c.layout).ShownSize(c.connector)
+			if w != c.w || h != c.h || scale != c.scale || ok != c.ok {
+				t.Errorf("ShownSize(%q) = %d, %d, %v, %v; want %d, %d, %v, %v", c.connector, w, h, scale, ok, c.w, c.h, c.scale, c.ok)
+			}
+		})
+	}
+}

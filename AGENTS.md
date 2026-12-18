@@ -93,7 +93,8 @@ android/app/.../ui/        ViewModel, main page, settings, stream HUD and stats,
   only when the desk was locked. The one exception: an own-screen session
   that found the desk locked, or whose client asked (`desk`), turns the
   desk's monitors off (temporary config), and cleanup turns them on before
-  the cast stops (docs/desktop.md).
+  the cast stops; a mirroring session does it with a stand-in of the
+  monitor's size (docs/desktop.md).
 - **Launch requests must name an app from the scanned list.** Never execute a
   command line sent by the client.
 

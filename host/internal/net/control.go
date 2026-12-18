@@ -184,9 +184,9 @@ type Hello struct {
 	// screen beside it, as MsgPrimary with false would; absent or true lets
 	// the own screen take it. Clients send their last choice for the host.
 	Primary *bool `json:"primary,omitempty"`
-	// DeskOff turns the desk's monitors off for an own-screen session from
-	// the start, as MsgDesk with Off would, so the client may turn them on
-	// again. A mirroring session ignores it.
+	// DeskOff turns the desk's monitors off from the start, as MsgDesk with
+	// Off would, so the client may turn them on again: beside the own
+	// screen, or for a mirroring session with a stand-in for its monitor.
 	DeskOff bool `json:"desk_off,omitempty"`
 }
 
@@ -270,9 +270,9 @@ type SessionInfo struct {
 	// send it.
 	Primary *bool `json:"primary,omitempty"`
 	// DeskOff says whether the desk's monitors are off. It is present, true
-	// or false, whenever the client can switch them (MsgDesk): with the
-	// session's own screen in the layout, unless the session found the desk
-	// locked, which keeps them off until it ends.
+	// or false, whenever the client can switch them (MsgDesk): while
+	// mirroring, and with the session's own screen in the layout unless the
+	// session found the desk locked, which keeps them off until it ends.
 	DeskOff *bool `json:"desk_off,omitempty"`
 	// ClipboardImages is the largest PNG, in bytes, the host takes in
 	// clipboard messages. Zero (also when absent, as from older hosts) means
@@ -311,8 +311,9 @@ type SessionInfo struct {
 	// Monitors are the monitors that are on, which a mirroring session can
 	// show (MsgMirror); the session's own virtual screen is left out.
 	Monitors []MonitorInfo `json:"monitors,omitempty"`
-	// Mirroring is the connector of the monitor the session mirrors, empty
-	// for the own screen.
+	// Mirroring is the connector of the monitor the session mirrors, or
+	// stands in for while the desk's monitors are off; empty for the own
+	// screen.
 	Mirroring string `json:"mirroring,omitempty"`
 	// Stream is set when the host takes MsgStream. Clients apply a new
 	// preset, codec or screen by connecting again to hosts that leave it out.
@@ -372,7 +373,8 @@ type MaxFPS struct {
 // order.
 const MaxTypeChars = 1000
 
-// DeskChange asks for the desk's monitors to be off, or on again.
+// DeskChange asks for the desk's monitors to be off, or on again. A
+// mirroring session turns them off with a stand-in for its monitor.
 type DeskChange struct {
 	Off bool `json:"off"`
 }

@@ -495,6 +495,32 @@ func (s DisplayState) ActiveMonitors() []ActiveMonitor {
 	return out
 }
 
+// ShownSize is the size in pixels at which the monitor on connector shows
+// the desktop, its current mode turned as the monitor is rotated, and the
+// scale of its logical monitor. ok is false when that monitor is not on.
+func (s DisplayState) ShownSize(connector string) (w, h int32, scale float64, ok bool) {
+	for _, lm := range s.Logical {
+		if !slices.Contains(lm.Connectors, connector) {
+			continue
+		}
+		mon, found := s.monitor(connector)
+		if !found {
+			return 0, 0, 0, false
+		}
+		mode, found := mon.current()
+		if !found {
+			return 0, 0, 0, false
+		}
+		w, h = mode.Width, mode.Height
+		// Transforms 1 and 3 (and their flipped variants 5 and 7) rotate by 90 degrees.
+		if lm.Transform%2 == 1 {
+			w, h = h, w
+		}
+		return w, h, lm.Scale, true
+	}
+	return 0, 0, 0, false
+}
+
 // MonitorOn reports whether the monitor on connector is on: it has a place in
 // the layout and a current mode.
 func (s DisplayState) MonitorOn(connector string) bool {

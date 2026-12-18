@@ -20,7 +20,9 @@ On an authenticated WebSocket the host waits for `hello`, then:
    tiles when the client asked for them), and sends `session` and `apps`.
    For a virtual screen it then sets the screen's scale once Mutter has added
    it to the layout, and turns the desk's monitors off if the session was
-   locked as the client connected. Right after `session` it shows a
+   locked as the client connected or the client asked (`hello.desk_off`); a
+   mirroring session that turns them off shows a stand-in for its monitor
+   ("Screens Off while mirroring"). Right after `session` it shows a
    notification at the desk, "<device> connected and unlocked this computer"
    or "<device> connected" (see "Notifications").
 4. Serves control messages until the WebSocket closes, the pipeline fails or
@@ -330,8 +332,9 @@ tablet or a resize of the laptop's window; the desk's keyboard and mouse
 work on the unlocked session all along, dark screens or not
 (docs/security.md).
 
-A `desk` message turns the desk's monitors off during the session, as for a
-desk the session found locked (`DisplayLayout.Only`), so GNOME moves every
+Beside the own screen, a `desk` message turns the desk's monitors off during
+the session (a mirroring session uses a stand-in, "Screens Off while
+mirroring" below), as for a desk the session found locked (`DisplayLayout.Only`), so GNOME moves every
 window onto the client's screen: on Wayland nothing outside GNOME Shell can
 move another program's windows, so this is the way to bring windows left on
 the desk to the client. Turning them on again applies the layout from before
@@ -406,6 +409,46 @@ session as it was; then the pipeline restarts on the new cast, input maps
 onto the new monitor's place, and the session resends `session`. Mirroring
 ignores the client's rotation: the stream keeps its size, and the client
 letterboxes it.
+
+### Screens Off while mirroring
+
+A mirrored monitor has to stay on: Mutter casts what a monitor shows, and
+GNOME draws no frames for monitors in power save, which is why the session
+wakes them first. So a mirroring session turns the desk's monitors off with
+a stand-in (`session.enterStandIn`): a virtual monitor of the size the
+mirrored monitor shows the desktop at (its mode, turned when the monitor is
+rotated, `DisplayState.ShownSize`), at the top quality level's rate, placed
+alone at the monitor's scale with `DisplayLayout.Only`, as the own screen of
+a locked desk is. GNOME moves every window onto it, those of the mirrored
+monitor to the same places, so the client sees what mirroring showed while
+the desk is dark. The session still reports `screen` `mirror` with the
+monitor as `mirroring`, `desk_off` true and no monitor in `monitors`, so
+clients keep their letterboxed picture and offer no other monitor until the
+desk is on (a `mirror` message is refused meanwhile). `scale`, `primary` and
+`resize` apply to the own screen only, as while mirroring, and the mouse
+scale is the monitor's, which the stand-in shares.
+
+The stand-in's cast starts before the mirror's stops, so a cast Mutter
+cannot start leaves the session mirroring. Then the pipeline restarts on the
+stand-in, which makes Mutter add it and lay out every monitor once (the desk
+flickers, as for the own screen), and the session makes it the only monitor.
+If Mutter refuses that layout, the stand-in would be an empty screen beside
+the desk, so the session mirrors the monitor itself again and reports why
+(`placeNewScreen`). Turning the desk on (`leaveStandIn`) gives it back as the
+end of a session does (`leaveOwnScreen`: the monitors on while the stand-in
+still exists, then the layout from before), which puts the windows back on
+their monitors, and mirrors the monitor again, or the best one left if it
+has gone. Each switch replaces the cast, so the picture pauses for about a
+second.
+
+A hello with `desk_off` gives a mirroring session its stand-in from the
+start, and so does a `stream` switch to mirroring while the client has the
+desk off. A switch from a stand-in to the own screen gives the desk back
+first, then places the own screen with the desk off. Unlike the own screen
+of a session that found the desk locked, a stand-in's desk may always come
+on again: a client that mirrors a locked desk shows the unlocked desktop at
+the desk anyway, as without Screens Off. The end of the session turns the
+desk on before the stand-in goes, as for the own screen (`giveDeskBack`).
 
 ### Changing the stream during a session (`daemon/stream.go`)
 

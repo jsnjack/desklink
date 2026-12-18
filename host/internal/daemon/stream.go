@@ -77,7 +77,7 @@ func (s *session) switchStream(ctx context.Context, c dlnet.StreamChange) error 
 	if s.capture == nil {
 		return errors.New("the session shows no screen to change")
 	}
-	own := s.capture.Virtual
+	own := s.ownScreen()
 	switch c.Screen {
 	case "":
 	case dlnet.ScreenOwn:
@@ -108,7 +108,7 @@ func (s *session) switchStream(ctx context.Context, c dlnet.StreamChange) error 
 		qp = requested
 	}
 	auto := c.Auto && !c.Fixed
-	screen := own != s.capture.Virtual
+	screen := own != s.ownScreen()
 	samePreset := qp == requested && fps == top.FPS && auto == oldAuto && c.Fixed == oldFixed
 	if !screen && codec == s.codec && samePreset {
 		return nil
@@ -194,11 +194,13 @@ func (s *session) forgetLevelChange() {
 }
 
 // switchScreen replaces the cast of the stopped pipeline with the other kind
-// and starts the pipeline again. The own screen is placed as at the start of
-// a session, with the client's primary and desk choices. Leaving it gives
-// the desk back as the end of a session does (leaveOwnScreen); a desk the
-// session found locked then shows the unlocked desktop while the client
-// mirrors it, as when a client asks to mirror from the start. If the own
+// and starts the pipeline again. Either is placed as at the start of a
+// session, with the client's primary and desk choices: a mirrored monitor
+// gets a stand-in when the client wants the desk's monitors off. Leaving the
+// own screen or a stand-in gives the desk back as the end of a session does
+// (leaveOwnScreen); a desk the session found locked then shows the unlocked
+// desktop while the client mirrors it, as when a client asks to mirror from
+// the start, unless the client has the desk's monitors off. If the own
 // screen cannot start, the session mirrors again and reports why; any other
 // failure ends the session.
 func (s *session) switchScreen(ctx context.Context, own bool, monitor string) error {
@@ -211,18 +213,18 @@ func (s *session) switchScreen(ctx context.Context, own bool, monitor string) er
 		if err := ctx.Err(); err != nil {
 			return err // the session ended meanwhile; the desk is back
 		}
-		if err := s.startMonitorCapture(ctx, monitor); err != nil {
-			return fail(fmt.Errorf("mirror a monitor: %w", err))
-		}
-		if err := s.startPipeline(ctx); err != nil {
-			return fail(fmt.Errorf("start the pipeline for %s: %w", s.captured, err))
-		}
-		return nil
+		return s.showMonitor(ctx, monitor)
 	}
-	mirrored := s.captured
-	old := s.capture
-	s.useCapture(nil)
-	s.stopReplacedCast(ctx, old)
+	mirrored := s.mirroring()
+	if s.standIn != "" {
+		// The desk's monitors come on before the stand-in goes, so Mutter is
+		// never left without a monitor.
+		s.leaveOwnScreen(ctx)
+	} else {
+		old := s.capture
+		s.useCapture(nil)
+		s.stopReplacedCast(ctx, old)
+	}
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -231,13 +233,10 @@ func (s *session) switchScreen(ctx context.Context, own bool, monitor string) er
 			return err
 		}
 		slog.Warn("no virtual screen; mirroring a monitor again", "err", capErr)
-		if err := s.startMonitorCapture(ctx, mirrored); err != nil {
-			return fail(fmt.Errorf("mirror %s again: %w", mirrored, err))
+		if err := s.showMonitor(ctx, mirrored); err != nil {
+			return err
 		}
-		if err := s.startPipeline(ctx); err != nil {
-			return fail(fmt.Errorf("start the pipeline for %s: %w", s.captured, err))
-		}
-		return fmt.Errorf("the computer could not add a screen for this device, so it mirrors %s: %w", s.captured, capErr)
+		return fmt.Errorf("the computer could not add a screen for this device, so it mirrors %s: %w", s.mirroring(), capErr)
 	}
 	if err := s.startPipeline(ctx); err != nil {
 		return fail(fmt.Errorf("start the pipeline for the client's screen: %w", err))
@@ -246,10 +245,30 @@ func (s *session) switchScreen(ctx context.Context, own bool, monitor string) er
 	return nil
 }
 
-// leaveOwnScreen closes the client's own screen for a switch to mirroring
-// and gives the desk back as the end of a session does: its monitors on and,
-// when the session left them as it arranged them, the layout from before the
-// session (giveDeskBack, closeOwnScreen). Each step runs to the end even when
+// showMonitor shows the client a desk monitor, mirrored or with a stand-in
+// (startMonitorCapture), and starts its pipeline, once no cast runs. A
+// failure ends the session.
+func (s *session) showMonitor(ctx context.Context, monitor string) error {
+	if err := s.startMonitorCapture(ctx, monitor); err != nil {
+		err = fmt.Errorf("mirror a monitor: %w", err)
+		s.cancel(err)
+		return err
+	}
+	if err := s.startPipeline(ctx); err != nil {
+		err = fmt.Errorf("start the pipeline for %s: %w", s.mirroring(), err)
+		s.cancel(err)
+		return err
+	}
+	if s.capture.Virtual {
+		return s.placeNewScreen(ctx)
+	}
+	return nil
+}
+
+// leaveOwnScreen closes the client's own screen, or a stand-in, and gives
+// the desk back as the end of a session does: its monitors on and, when the
+// session left them as it arranged them, the layout from before the session
+// (giveDeskBack, closeOwnScreen). Each step runs to the end even when
 // the session ends meanwhile (teardownContext): once the capture is
 // replaced, cleanup no longer knows the old cast.
 func (s *session) leaveOwnScreen(ctx context.Context) {
@@ -264,6 +283,7 @@ func (s *session) leaveOwnScreen(ctx context.Context) {
 	s.captureW, s.captureH, s.captureFPS = 0, 0, 0
 	s.appliedScale = 0
 	s.ownAlone, s.ownPrimary, s.turnedDeskOff = false, false, false
+	s.standIn, s.standInScale = "", 0
 	s.deskArranged = nil
 }
 

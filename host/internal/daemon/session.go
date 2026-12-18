@@ -171,10 +171,21 @@ type session struct {
 	// ownAlone is set while the virtual screen is the only monitor on (the
 	// desk's monitors are off), so no other one can take the primary.
 	ownAlone bool
-	// deskOffByClient is set while the desk's monitors are off because the
-	// client asked for it (setDesk, or hello.desk_off), which lets it turn
-	// them on again.
+	// deskOffByClient is the client's choice to have the desk's monitors
+	// off (setDesk, or hello.desk_off), which applies whenever the session
+	// places a screen. Only monitors the client turned off may come on
+	// during the session: the own screen of a session that found the desk
+	// locked keeps them dark whatever the client chose (keepsDeskDark).
 	deskOffByClient bool
+	// standIn is the connector of the desk monitor a mirroring session
+	// stands in for while the client has the desk's monitors off: the
+	// virtual screen then has that monitor's size and scale and is the only
+	// monitor on, so GNOME moves every window onto it, those of the monitor
+	// to the same places, and the client sees what mirroring shows. Empty
+	// for the client's own screen and while mirroring the monitor itself.
+	// standInScale is that monitor's scale.
+	standIn      string
+	standInScale float64
 	// keepAwake is how long the computer stays awake after this session, as
 	// the client set it (dlnet.KeepAwake values); lockAfter locks the desk
 	// when the session ends, also when it was unlocked as the client came.
@@ -400,7 +411,12 @@ func (d *Daemon) runSession(parent context.Context, conn *dlnet.ControlConn, act
 		return err
 	}
 	if s.capture.Virtual {
-		s.arrangeVirtualScreen(ctx)
+		if err := s.placeNewScreen(ctx); err != nil {
+			if ctx.Err() != nil {
+				return nil
+			}
+			return err
+		}
 	}
 	if hello.Audio {
 		s.startAudio(ctx)
@@ -437,17 +453,32 @@ func (d *Daemon) runSession(parent context.Context, conn *dlnet.ControlConn, act
 	return s.serve(ctx, msgs)
 }
 
-// rememberChoices takes the client's remembered choices for its own screen
-// from its hello, as if it had sent primary and desk messages; they apply
-// whenever the session places its own screen. A desk found locked stays dark
-// whatever the client remembers: only monitors the client turned off may
-// come on during the session.
+// rememberChoices takes the client's remembered choices from its hello, as
+// if it had sent primary and desk messages: the primary applies whenever the
+// session places its own screen, and the desk's monitors off to a mirrored
+// monitor too, which gets a stand-in. Under the own screen a desk found
+// locked stays dark whatever the client remembers (keepsDeskDark).
 func (s *session) rememberChoices(hello dlnet.Hello) {
 	if hello.Primary != nil {
 		primary := *hello.Primary
 		s.primaryChoice = &primary
 	}
-	s.deskOffByClient = hello.DeskOff && !s.wasLocked
+	s.deskOffByClient = hello.DeskOff
+}
+
+// ownScreen reports whether the session shows the client its own screen,
+// a virtual monitor of the client's size, rather than a desk monitor or a
+// stand-in for one.
+func (s *session) ownScreen() bool {
+	return s.capture != nil && s.capture.Virtual && s.standIn == ""
+}
+
+// keepsDeskDark reports whether the desk's monitors stay off whatever the
+// client asks: the session shows the client's own screen and found the desk
+// locked, so the desk is unlocked while it runs and anyone at it would see
+// the session's desktop.
+func (s *session) keepsDeskDark() bool {
+	return s.ownScreen() && s.wasLocked
 }
 
 // startQuality sets up the session's quality controller for the client's
@@ -725,18 +756,34 @@ func (s *session) startVirtualCast(ctx context.Context) error {
 // arrangeVirtualScreen waits for the virtual monitor to join the layout,
 // undoes Mutter's layout of the unknown monitor set (placeVirtualScreen:
 // the desk's monitors back where they were, or off when the desk was locked)
-// and maps input onto the virtual screen's place in the new layout.
-func (s *session) arrangeVirtualScreen(ctx context.Context) {
+// and maps input onto the virtual screen's place in the new layout. It
+// reports whether the screen was found and placed.
+func (s *session) arrangeVirtualScreen(ctx context.Context) bool {
 	defer s.updatePointerMap(ctx)
 	conn, err := s.waitVirtualMonitor(ctx)
 	if err != nil {
 		slog.Warn("virtual screen did not appear in the layout", "err", err)
-		return
+		return false
 	}
 	s.captured = conn
 	if err := s.placeVirtualScreen(ctx); err != nil {
 		slog.Warn("place the virtual screen", "err", err)
+		return false
 	}
+	return true
+}
+
+// placeNewScreen places a virtual screen whose pipeline has just started
+// (arrangeVirtualScreen). A stand-in that Mutter would not make the only
+// monitor on is of no use beside the desk, so the session mirrors the
+// monitor itself instead, with the desk's monitors on (leaveStandIn). It
+// returns an error only when that fails, which ends the session.
+func (s *session) placeNewScreen(ctx context.Context) error {
+	if s.arrangeVirtualScreen(ctx) || s.standIn == "" {
+		return nil
+	}
+	slog.Warn("the desk's monitors could not be turned off; mirroring the monitor itself", "monitor", s.standIn)
+	return s.leaveStandIn(ctx)
 }
 
 // placeVirtualScreen gives the virtual screen the session's scale, or the
@@ -746,10 +793,15 @@ func (s *session) arrangeVirtualScreen(ctx context.Context) {
 // every window onto the screen the client sees. Otherwise, or if Mutter
 // refuses that, the desk keeps its layout from before the session with the
 // virtual screen to its right, primary (top bar, overview) unless the client
-// gave the primary back to the desk (primaryWanted).
+// gave the primary back to the desk (primaryWanted). A stand-in is always
+// the only monitor on, at its monitor's scale; if Mutter refuses that, this
+// returns the error and leaves the stand-in to the caller.
 func (s *session) placeVirtualScreen(ctx context.Context) error {
 	s.d.displayMu.Lock()
 	defer s.d.displayMu.Unlock()
+	if s.standIn != "" {
+		return s.arrangeOwnScreen(ctx, true)
+	}
 	if s.wasLocked || s.deskOffByClient {
 		err := s.arrangeOwnScreen(ctx, true)
 		if err == nil || ctx.Err() != nil {
@@ -767,7 +819,7 @@ func (s *session) arrangeOwnScreen(ctx context.Context, deskOff bool) error {
 	if err != nil {
 		return fmt.Errorf("read monitor state: %w", err)
 	}
-	layout, err := desktop.PlanVirtual(s.deskState, st, s.captured, s.scale, s.primaryWanted())
+	layout, err := desktop.PlanVirtual(s.deskState, st, s.captured, s.virtualScale(), s.primaryWanted())
 	if err == nil && deskOff {
 		layout, err = layout.Only(s.captured)
 	}
@@ -781,6 +833,15 @@ func (s *session) arrangeOwnScreen(ctx context.Context, deskOff bool) error {
 	s.deskArranged = &layout
 	s.noteOwnScreen(layout)
 	return nil
+}
+
+// virtualScale is the scale the session gives its virtual screen: the
+// client's choice for its own screen, the monitor's own for a stand-in.
+func (s *session) virtualScale() float64 {
+	if s.standIn != "" {
+		return s.standInScale
+	}
+	return s.scale
 }
 
 // primaryWanted is whether the virtual screen is primary when the session
@@ -837,6 +898,10 @@ func (s *session) applyLayout(ctx context.Context, serial uint32, layout desktop
 func (s *session) noteOwnScreen(layout desktop.DisplayLayout) {
 	own := layout.Logical[len(layout.Logical)-1]
 	s.appliedScale, s.ownPrimary, s.ownAlone = own.Scale, own.Primary, len(layout.Logical) == 1
+	if s.standIn != "" {
+		s.display = "mirroring " + s.standIn + ", desk off"
+		return
+	}
 	s.display = fmt.Sprintf("own %dx%d screen at %.0f%%", s.captureW, s.captureH, s.appliedScale*100)
 }
 
@@ -847,15 +912,15 @@ const (
 )
 
 // setScale applies a new scale to the client's own screen at once, keeping
-// the desk's monitors as they are. Mirroring ignores it until the client's
-// own screen is used.
+// the desk's monitors as they are. Mirroring, also with a stand-in, ignores
+// it until the client's own screen is used.
 func (s *session) setScale(ctx context.Context, scale float64) {
 	if scale < minScale || scale > maxScale {
 		s.reportError(ctx, fmt.Errorf("scale %.2f is outside %.0f–%.0f", scale, minScale, maxScale))
 		return
 	}
 	s.scale = scale
-	if s.capture != nil && s.capture.Virtual && s.captured != "" {
+	if s.ownScreen() && s.captured != "" {
 		changed, err := s.rescaleVirtualScreen(ctx)
 		if err != nil {
 			s.reportError(ctx, fmt.Errorf("change the scale: %w", err))
@@ -883,7 +948,7 @@ func (s *session) setScale(ctx context.Context, scale float64) {
 // desk's monitors stay on with their windows, and the end of the session
 // gives them the primary back with the rest of their layout (restoreDesk).
 func (s *session) setPrimary(ctx context.Context, primary bool) {
-	if s.capture == nil || !s.capture.Virtual || s.captured == "" {
+	if !s.ownScreen() || s.captured == "" {
 		s.reportError(ctx, errors.New("only the client's own screen can become the primary monitor"))
 		return
 	}
@@ -925,10 +990,23 @@ func (s *session) movePrimary(ctx context.Context, primary bool) error {
 }
 
 // setDesk turns the desk's monitors off, so GNOME moves every window onto
-// the client's own screen, or on again, which puts the windows back on the
-// monitors they came from. The end of the session turns them on as for a
-// desk it found locked (giveDeskBack).
+// the screen the client sees, or on again, which puts the windows back on
+// the monitors they came from. Beside the client's own screen only the
+// layout changes; a mirroring session stands in for its monitor to turn the
+// desk off (switchMirrorDesk). The end of the session turns them on as for
+// a desk it found locked (giveDeskBack).
 func (s *session) setDesk(ctx context.Context, off bool) {
+	if s.capture != nil && !s.ownScreen() {
+		err := s.switchMirrorDesk(ctx, off)
+		if ctx.Err() != nil {
+			return // the switch failed half way and ended the session; its cleanup gives the desk back
+		}
+		if err != nil {
+			s.reportError(ctx, err)
+		}
+		s.sendSessionInfo(ctx)
+		return
+	}
 	changed, err := s.switchDesk(ctx, off)
 	if err != nil {
 		s.reportError(ctx, err)
@@ -951,17 +1029,17 @@ func (s *session) setDesk(ctx context.Context, off bool) {
 	s.sendSessionInfo(ctx)
 }
 
-// switchDesk applies setDesk and reports whether the layout changed. Only a
-// client that turned the desk's monitors off turns them on again: a session
-// that found the desk locked keeps them dark while it runs, because the desk
-// is unlocked and anyone at it would see the session's desktop.
+// switchDesk applies setDesk beside the client's own screen and reports
+// whether the layout changed. Only a client that turned the desk's monitors
+// off turns them on again: a session that found the desk locked keeps them
+// dark while it runs (keepsDeskDark).
 func (s *session) switchDesk(ctx context.Context, off bool) (bool, error) {
 	switch {
-	case s.capture == nil || !s.capture.Virtual || s.captured == "":
-		return false, errors.New("only a session with its own screen can turn the desk's monitors off")
+	case !s.ownScreen() || s.captured == "":
+		return false, errors.New("only a session with its own screen can turn the desk's monitors off beside it")
 	case off == s.ownAlone:
 		return false, nil
-	case !off && !s.deskOffByClient:
+	case !off && s.keepsDeskDark():
 		return false, errors.New("the desk was locked when the session started, so its monitors stay off until the session ends")
 	}
 	s.d.displayMu.Lock()
@@ -974,6 +1052,138 @@ func (s *session) switchDesk(ctx context.Context, off bool) (bool, error) {
 	}
 	s.deskOffByClient = off
 	return true, nil
+}
+
+// switchMirrorDesk turns the desk's monitors off for a mirroring session by
+// standing in for the mirrored monitor (enterStandIn), or on again by
+// mirroring the monitor itself (leaveStandIn).
+func (s *session) switchMirrorDesk(ctx context.Context, off bool) error {
+	switch {
+	case off && s.standIn == "":
+		return s.enterStandIn(ctx)
+	case !off && s.standIn != "":
+		s.deskOffByClient = false
+		s.holdTyping()
+		defer s.releaseTyping()
+		return s.leaveStandIn(ctx)
+	}
+	s.deskOffByClient = off
+	return nil
+}
+
+// enterStandIn replaces the mirror of a desk monitor with a stand-in for
+// it, the only monitor on, so the desk's monitors go off and GNOME moves
+// every window onto the stand-in, those of the monitor to the same places.
+// The stand-in's cast starts before the mirror's stops, so a cast Mutter
+// cannot start leaves the session mirroring as it was. If Mutter will not
+// make the stand-in the only monitor on, the session mirrors the monitor
+// again and reports why. Once the mirror's cast has stopped, a failure ends
+// the session.
+func (s *session) enterStandIn(ctx context.Context) error {
+	monitor := s.captured
+	st, err := s.d.display.DisplayState(ctx)
+	if err != nil {
+		return fmt.Errorf("read monitor state: %w", err)
+	}
+	if !st.MonitorOn(monitor) {
+		return fmt.Errorf("the mirrored monitor %q is not on", monitor)
+	}
+	// Text being typed through the mirror's cast finishes before it stops;
+	// text after it waits for the stand-in.
+	s.holdTyping()
+	defer s.releaseTyping()
+	if !s.stopForRestart() {
+		return errPipelineStuck
+	}
+	fail := func(err error) error {
+		s.cancel(err)
+		return err
+	}
+	old := s.capture
+	if err := s.startStandIn(ctx, st, monitor); err != nil {
+		if ctx.Err() == nil {
+			if perr := s.startPipeline(ctx); perr != nil {
+				return fail(fmt.Errorf("restart the pipeline for %s: %w", monitor, perr))
+			}
+		}
+		return fmt.Errorf("turn the desk's monitors off: %w", err)
+	}
+	s.stopReplacedCast(ctx, old)
+	if err := ctx.Err(); err != nil {
+		return err // the session ended meanwhile; its cleanup stops the stand-in
+	}
+	if err := s.startPipeline(ctx); err != nil {
+		return fail(fmt.Errorf("start the pipeline for the stand-in for %s: %w", monitor, err))
+	}
+	if !s.arrangeVirtualScreen(ctx) {
+		if err := s.leaveStandIn(ctx); err != nil {
+			return err
+		}
+		return fmt.Errorf("the desk's monitors could not be turned off, so the session mirrors %s again", s.captured)
+	}
+	s.deskOffByClient = true
+	return nil
+}
+
+// startStandIn starts the cast of a stand-in for the desk monitor on
+// connector, as st lays it out: a virtual monitor of the size the monitor
+// shows the desktop at, at the top quality level's rate. Mutter adds it
+// once a pipeline runs on the cast, and arrangeVirtualScreen then makes it
+// the only monitor on, at the monitor's scale. Nothing about the session
+// changes unless the cast starts.
+func (s *session) startStandIn(ctx context.Context, st desktop.DisplayState, connector string) error {
+	w, h, scale, ok := st.ShownSize(connector)
+	if !ok {
+		return fmt.Errorf("no monitor %q is on", connector)
+	}
+	s.qMu.Lock()
+	top := s.quality.Levels()[0]
+	s.qMu.Unlock()
+	capCtx, cancel := context.WithTimeout(ctx, captureTimeout)
+	defer cancel()
+	c, err := s.d.cast.StartVirtual(capCtx, s.pointerApart)
+	if err != nil {
+		return err
+	}
+	s.useCapture(c)
+	s.deskState, s.deskMonitors = st, st.Connectors()
+	// Until the stand-in shows up, the session records no monitor of the
+	// desk: input and cleanup must not act on the one it stands in for.
+	s.captured = ""
+	s.standIn, s.standInScale = connector, scale
+	s.captureW, s.captureH, s.captureFPS = int(w)&^1, int(h)&^1, top.FPS
+	s.display = "mirroring " + connector + ", desk off"
+	return nil
+}
+
+// leaveStandIn turns the desk's monitors on again for a session that stands
+// in for a monitor, and mirrors the monitor itself, or the best one left if
+// it has gone: it stops the pipeline, gives the desk back as the end of a
+// session does (leaveOwnScreen), which puts the windows back on their
+// monitors, records the monitor and starts a pipeline on it. Once the
+// stand-in has gone, a failure ends the session. The caller holds typing
+// (holdTyping) if the client may be typing.
+func (s *session) leaveStandIn(ctx context.Context) error {
+	monitor := s.standIn
+	if !s.stopForRestart() {
+		return errPipelineStuck
+	}
+	s.leaveOwnScreen(ctx)
+	if err := ctx.Err(); err != nil {
+		return err // the session ended meanwhile; the desk is back
+	}
+	fail := func(err error) error {
+		s.cancel(err)
+		return err
+	}
+	connector, _, _ := s.pickMonitor(ctx, monitor)
+	if err := s.recordMonitor(ctx, connector); err != nil {
+		return fail(fmt.Errorf("mirror %s: %w", connector, err))
+	}
+	if err := s.startPipeline(ctx); err != nil {
+		return fail(fmt.Errorf("start the pipeline for %s: %w", s.captured, err))
+	}
+	return nil
 }
 
 // waitVirtualMonitor polls the layout for a monitor that was not there
@@ -1099,7 +1309,7 @@ func (s *session) turnDeskOn(ctx context.Context) {
 		slog.Warn("read monitor state to turn the desk's monitors on", "err", err)
 		return
 	}
-	layout, err := desktop.PlanVirtual(s.deskState, st, s.ownConnector(st), s.scale, false)
+	layout, err := desktop.PlanVirtual(s.deskState, st, s.ownConnector(st), s.virtualScale(), false)
 	if err == nil && !s.d.castOpen(ctx, s.capture) {
 		slog.Info("the screen cast closed before the session ended; Mutter turns the desk's monitors on")
 		return
@@ -1203,21 +1413,48 @@ func (s *session) waitVirtualGone(ctx context.Context) bool {
 	}
 }
 
-// startMonitorCapture mirrors a physical monitor without changing it: chosen,
-// the client's last choice for this host, when it is on; otherwise the
-// configured one, or else the one whose shape is closest to the client's.
-// Anything at the desk stays as it is.
+// startMonitorCapture shows the client a desk monitor (pickMonitor). It
+// mirrors the monitor itself, which leaves the desk as it is, or, when the
+// client wants the desk's monitors off, starts a stand-in for it
+// (startStandIn), which the caller places once its pipeline runs
+// (placeNewScreen). A stand-in that cannot start leaves the desk on.
 func (s *session) startMonitorCapture(ctx context.Context, chosen string) error {
-	configured := s.d.opts.Config.Monitor
-	if st, err := s.d.display.DisplayState(ctx); err != nil {
-		slog.Debug("read monitor layout to pick the monitor to mirror", "err", err)
-		s.captured = configured
-	} else {
-		if st.MonitorOn(chosen) {
-			configured = chosen
+	connector, st, known := s.pickMonitor(ctx, chosen)
+	if s.deskOffByClient && known && connector != "" {
+		err := s.startStandIn(ctx, st, connector)
+		if err == nil {
+			return nil
 		}
-		s.captured = st.BestFit(configured, s.width, s.height)
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		slog.Warn("no stand-in for the mirrored monitor, so the desk's monitors stay on", "monitor", connector, "err", err)
 	}
+	return s.recordMonitor(ctx, connector)
+}
+
+// pickMonitor names the monitor to mirror: chosen, the client's last choice
+// for this host, when it is on; otherwise the configured one, or else the
+// one whose shape is closest to the client's. known says whether st, the
+// layout it picked from, could be read.
+func (s *session) pickMonitor(ctx context.Context, chosen string) (connector string, st desktop.DisplayState, known bool) {
+	configured := s.d.opts.Config.Monitor
+	st, err := s.d.display.DisplayState(ctx)
+	if err != nil {
+		slog.Debug("read monitor layout to pick the monitor to mirror", "err", err)
+		return configured, st, false
+	}
+	if st.MonitorOn(chosen) {
+		configured = chosen
+	}
+	return st.BestFit(configured, s.width, s.height), st, true
+}
+
+// recordMonitor mirrors the monitor on connector without changing it. With
+// no connector Mutter records the primary monitor, which the session then
+// names from the stream's position.
+func (s *session) recordMonitor(ctx context.Context, connector string) error {
+	s.captured = connector
 	capCtx, cancel := context.WithTimeout(ctx, captureTimeout)
 	defer cancel()
 	c, err := s.d.cast.Start(capCtx, s.captured, s.pointerApart)
@@ -1251,6 +1488,9 @@ func (s *session) setMirror(ctx context.Context, connector string) {
 // session as it was; once the old pipeline has stopped, a failure ends the
 // session.
 func (s *session) switchMirror(ctx context.Context, connector string) error {
+	if s.standIn != "" {
+		return errors.New("the desk's monitors are off, so the session cannot mirror another monitor until they are on")
+	}
 	if s.capture == nil || s.capture.Virtual {
 		return errors.New("only a session that mirrors a monitor can switch to another")
 	}
@@ -2052,7 +2292,7 @@ func (s *session) setSize(ctx context.Context, w, h int) {
 // A request the session cannot take returns an error and changes nothing;
 // a failure once the old cast has stopped ends the session.
 func (s *session) resizeOwnScreen(ctx context.Context, w, h int) error {
-	if s.capture == nil || !s.capture.Virtual {
+	if !s.ownScreen() {
 		return errors.New("only the client's own screen can change its size")
 	}
 	if w < minStreamDim || w > maxStreamDim || h < minStreamDim || h > maxStreamDim {
@@ -2153,10 +2393,13 @@ func (s *session) closeVirtualScreen(ctx context.Context) {
 }
 
 // mirroring is SessionInfo.Mirroring: the connector of the monitor the
-// session mirrors, empty for the own screen.
+// session mirrors or stands in for, empty for the own screen.
 func (s *session) mirroring() string {
-	if s.capture == nil || s.capture.Virtual {
+	switch {
+	case s.capture == nil || s.ownScreen():
 		return ""
+	case s.standIn != "":
+		return s.standIn
 	}
 	return s.captured
 }
@@ -2172,13 +2415,15 @@ func (s *session) monitorList(ctx context.Context) []dlnet.MonitorInfo {
 		slog.Debug("read monitor layout for the session description", "err", err)
 		return s.monitors
 	}
-	own := s.capture != nil && s.capture.Virtual
+	virtual := s.capture != nil && s.capture.Virtual
 	var out []dlnet.MonitorInfo
 	for _, m := range st.ActiveMonitors() {
-		if !own && m.Connector == s.captured {
+		// A stand-in has its monitor's size and scale, so it scales the
+		// client's pointer as the monitor would.
+		if !s.ownScreen() && m.Connector == s.captured {
 			s.mirrorScale = s.mirroredScale(st, m)
 		}
-		if own && (m.Connector == s.captured || !slices.Contains(s.deskMonitors, m.Connector)) {
+		if virtual && (m.Connector == s.captured || !slices.Contains(s.deskMonitors, m.Connector)) {
 			continue
 		}
 		out = append(out, dlnet.MonitorInfo{
@@ -2246,13 +2491,14 @@ func (s *session) mouseInfo(ctx context.Context) *dlnet.MouseInfo {
 }
 
 // deskOffState is SessionInfo.DeskOff: whether the desk's monitors are off,
-// or nil when the client cannot switch them: the session has no own screen
-// in the layout, or it found the desk locked and keeps it dark.
+// or nil when the client cannot switch them: the session has no screen in
+// the layout yet, or it found the desk locked and keeps it dark beside the
+// client's own screen. A mirroring session turns them off with a stand-in.
 func (s *session) deskOffState() *bool {
-	if s.capture == nil || !s.capture.Virtual || s.captured == "" || (s.ownAlone && !s.deskOffByClient) {
+	if s.capture == nil || s.captured == "" || (s.keepsDeskDark() && s.ownAlone) {
 		return nil
 	}
-	off := s.ownAlone
+	off := s.capture.Virtual && s.ownAlone
 	return &off
 }
 
@@ -2261,7 +2507,7 @@ func (s *session) deskOffState() *bool {
 // the layout, or that screen is the only monitor on, so a switch to give the
 // primary back could only fail.
 func (s *session) primaryState() *bool {
-	if s.capture == nil || !s.capture.Virtual || s.captured == "" || s.ownAlone {
+	if !s.ownScreen() || s.captured == "" || s.ownAlone {
 		return nil
 	}
 	primary := s.ownPrimary
@@ -2286,7 +2532,7 @@ func (s *session) pointAtClientScreen() {
 
 // ownScale is the own screen's applied scale, zero when mirroring.
 func (s *session) ownScale() float64 {
-	if s.capture != nil && s.capture.Virtual {
+	if s.ownScreen() {
 		return s.appliedScale
 	}
 	return 0
@@ -2294,7 +2540,7 @@ func (s *session) ownScale() float64 {
 
 // screenMode names what the client sees, for its HUD and settings.
 func (s *session) screenMode() string {
-	if s.capture != nil && s.capture.Virtual {
+	if s.ownScreen() {
 		return dlnet.ScreenOwn
 	}
 	return dlnet.ScreenMirror

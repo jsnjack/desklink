@@ -66,7 +66,8 @@ trusted, and the network between office and home may not be.
   the desk's own keyboard and mouse still work and act on the unlocked
   session, and plugging in a monitor can bring the screens back. If the desk
   was unlocked as the client connected, or the client mirrors a monitor, the
-  desk's monitors stay on and show the session. When the session ends, the
+  desk's monitors stay on and show the session, unless the client turned
+  them off (Screens Off), which it may undo. When the session ends, the
   desk locks again before its monitors come back on, so they show the lock
   screen. A session that hands over to a new connection (the tablet roamed)
   does not lock; the new session turns the monitors off again as it starts.

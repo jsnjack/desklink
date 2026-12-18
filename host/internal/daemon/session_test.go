@@ -490,7 +490,7 @@ func (m *fakeMutter) addVirtual(node uint32, w, h int32) {
 	}
 	m.virtuals++
 	m.casts[node] = connector
-	m.st.Monitors = append(m.st.Monitors, fakeMonitor(connector, modeID, w, h, 1, 1.25, 1.6666666, 2, 2.5))
+	m.st.Monitors = append(m.st.Monitors, fakeMonitor(connector, modeID, w, h, 1, 1.25, 1.3333333, 1.6666666, 2, 2.5))
 	l := linearDesk()
 	x := int32(4480)
 	for _, mon := range m.st.Monitors {
@@ -924,26 +924,32 @@ func TestOwnScreenDeskSwitch(t *testing.T) {
 		t.Errorf("desk off %v after the client turned it on, want false", p)
 	}
 
-	t.Run("a desk the session found locked stays dark", func(t *testing.T) {
-		f, m := ownScreenFixture(t, true)
-		if p := deskOff(f); p != nil {
-			t.Errorf("desk off %v reported for a locked desk, want none so no switch shows", *p)
+	for _, remembered := range []bool{false, true} {
+		name := "a desk the session found locked stays dark"
+		if remembered {
+			name += ", also when the client remembers turning it off"
 		}
-		if _, err := f.s.switchDesk(f.s.ctx, false); err == nil {
-			t.Error("turning on a desk that was locked succeeded")
+		t.Run(name, func(t *testing.T) {
+			f, m := ownScreenFixture(t, true)
+			f.s.deskOffByClient = remembered
+			if p := deskOff(f); p != nil {
+				t.Errorf("desk off %v reported for a locked desk, want none so no switch shows", *p)
+			}
+			if _, err := f.s.switchDesk(f.s.ctx, false); err == nil {
+				t.Error("turning on a desk that was locked succeeded")
+			}
+			if !m.st.DeskOff(virtualConnector) || len(m.log) != 0 {
+				t.Errorf("the desk changed: %q, %+v", m.log, m.st.Logical)
+			}
+		})
+	}
+	t.Run("a mirroring session switches the desk with a stand-in, not beside its screen", func(t *testing.T) {
+		f, m := mirrorFixture(t)
+		if p := deskOff(f); p == nil || *p {
+			t.Errorf("desk off %v reported while mirroring, want false (TestScreensOffWhileMirroring)", p)
 		}
-		if !m.st.DeskOff(virtualConnector) || len(m.log) != 0 {
-			t.Errorf("the desk changed: %q, %+v", m.log, m.st.Logical)
-		}
-	})
-	t.Run("a mirroring session cannot switch the desk", func(t *testing.T) {
-		f := newSessionFixture(t)
-		f.s.capture = &desktop.Capture{}
-		if p := deskOff(f); p != nil {
-			t.Errorf("desk off %v reported while mirroring, want none", *p)
-		}
-		if _, err := f.s.switchDesk(f.s.ctx, true); err == nil {
-			t.Error("a mirroring session turned the desk off")
+		if _, err := f.s.switchDesk(f.s.ctx, true); err == nil || len(m.log) != 0 {
+			t.Errorf("switchDesk did %q (%v) for a mirroring session, want an error and nothing done", m.log, err)
 		}
 	})
 }

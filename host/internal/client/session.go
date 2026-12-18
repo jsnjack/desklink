@@ -87,8 +87,8 @@ type Request struct {
 	// Primary false keeps GNOME's primary monitor on the desk beside the own
 	// screen; nil or true lets the own screen take it (dlnet.Hello.Primary).
 	Primary *bool
-	// DeskOff turns the desk's monitors off for the own screen from the
-	// start (dlnet.Hello.DeskOff).
+	// DeskOff turns the desk's monitors off from the start, also while
+	// mirroring (dlnet.Hello.DeskOff).
 	DeskOff bool
 }
 
@@ -470,7 +470,7 @@ func (s *Session) SetPrimary(primary bool) error {
 }
 
 // SetDeskOff turns the desk's monitors off, which moves every window to the
-// own screen, or on again. The host answers with a new SessionInfo, or with
+// screen the client sees, or on again. The host answers with a new SessionInfo, or with
 // an error that Events.Notice reports.
 func (s *Session) SetDeskOff(off bool) error {
 	return s.send(dlnet.MsgDesk, dlnet.DeskChange{Off: off})
