@@ -33,6 +33,10 @@ const (
 	// monitors.xml and without GNOME's "keep these settings?" dialog.
 	applyTemporary uint32 = 1
 	powerSaveOn    int32  = 0
+	powerSaveOff   int32  = 3
+	// powerSaveLeaveTimeout bounds leaving power saving, which runs even
+	// when the caller's context has ended.
+	powerSaveLeaveTimeout = 5 * time.Second
 )
 
 // Bus holds the system and session D-Bus connections.
@@ -305,9 +309,7 @@ const (
 // renders frames for the screen cast.
 func (b *Bus) WakeDisplay(ctx context.Context) error {
 	errSim := b.Session.Object(screenSaverBus, screenSaverPath).CallWithContext(ctx, screenSaverBus+".SimulateUserActivity", 0).Err
-	// Properties.Set rather than SetProperty, which takes no context.
-	errPower := b.Session.Object(mutterBus, mutterPath).CallWithContext(ctx, "org.freedesktop.DBus.Properties.Set", 0,
-		mutterBus, "PowerSaveMode", dbus.MakeVariant(powerSaveOn)).Err
+	errPower := b.setPowerSave(ctx, powerSaveOn)
 	if errSim != nil && errPower != nil {
 		return errors.Join(fmt.Errorf("simulate user activity: %w", errSim), fmt.Errorf("set power save mode: %w", errPower))
 	}
@@ -417,6 +419,33 @@ func (b *Bus) ApplyLayout(ctx context.Context, serial uint32, layout DisplayLayo
 		return fmt.Errorf("apply monitor configuration: %w", call.Err)
 	}
 	return nil
+}
+
+// TurnOffLeftOut switches off the monitors that the applied layout leaves
+// out. Mutter switches a left-out monitor's output off only when a physical
+// monitor draws its next frame (configure_disabled_crtcs in Mutter 51.2), so
+// after a layout with a virtual monitor alone the desk's monitors kept
+// showing their last frame (2026-12-19). A moment of power saving switches
+// off every output; leaving it lights only the monitors that draw again, and
+// virtual monitors keep drawing throughout.
+func (b *Bus) TurnOffLeftOut(ctx context.Context) error {
+	if err := b.setPowerSave(ctx, powerSaveOff); err != nil {
+		return fmt.Errorf("enter power saving: %w", err)
+	}
+	// Leave it even when ctx has ended: otherwise every monitor stays dark.
+	leaveCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), powerSaveLeaveTimeout)
+	defer cancel()
+	if err := b.setPowerSave(leaveCtx, powerSaveOn); err != nil {
+		return fmt.Errorf("leave power saving: %w", err)
+	}
+	return nil
+}
+
+// setPowerSave sets Mutter's PowerSaveMode: Properties.Set rather than
+// SetProperty, which takes no context.
+func (b *Bus) setPowerSave(ctx context.Context, mode int32) error {
+	return b.Session.Object(mutterBus, mutterPath).CallWithContext(ctx, "org.freedesktop.DBus.Properties.Set", 0,
+		mutterBus, "PowerSaveMode", dbus.MakeVariant(mode)).Err
 }
 
 // RestoreLayout reapplies a saved layout against the current serial. It

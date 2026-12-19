@@ -53,6 +53,10 @@ type display interface {
 	DisplayState(ctx context.Context) (desktop.DisplayState, error)
 	ApplyLayout(ctx context.Context, serial uint32, layout desktop.DisplayLayout) error
 	RestoreLayout(ctx context.Context, layout desktop.DisplayLayout) error
+	// TurnOffLeftOut switches off the monitors the applied layout left out,
+	// which Mutter leaves showing their last frame while only a virtual
+	// monitor is on.
+	TurnOffLeftOut(ctx context.Context) error
 }
 
 // caster starts screen casts: *desktop.ScreenCast, or a fake in tests.
@@ -86,6 +90,12 @@ func (b boundedDisplay) RestoreLayout(ctx context.Context, layout desktop.Displa
 	ctx, cancel := withDefaultDeadline(ctx, displayCallTimeout)
 	defer cancel()
 	return b.display.RestoreLayout(ctx, layout)
+}
+
+func (b boundedDisplay) TurnOffLeftOut(ctx context.Context) error {
+	ctx, cancel := withDefaultDeadline(ctx, displayCallTimeout)
+	defer cancel()
+	return b.display.TurnOffLeftOut(ctx)
 }
 
 // withDefaultDeadline is ctx with a deadline after timeout, unless it has one.

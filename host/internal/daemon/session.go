@@ -830,9 +830,25 @@ func (s *session) arrangeOwnScreen(ctx context.Context, deskOff bool) error {
 	if err := s.applyLayout(ctx, st.Serial, layout); err != nil {
 		return err
 	}
+	if deskOff {
+		s.turnOffLeftOut(ctx)
+	}
 	s.deskArranged = &layout
 	s.noteOwnScreen(layout)
 	return nil
+}
+
+// turnOffLeftOut switches off the desk's monitors after a layout with the
+// virtual screen alone: Mutter takes them out of the layout but leaves them
+// showing their last frame (desktop.Bus.TurnOffLeftOut). Like applyLayout it
+// runs to the end even when the session is ending meanwhile; a failure only
+// leaves that frame on the desk.
+func (s *session) turnOffLeftOut(ctx context.Context) {
+	offCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), applyTimeout)
+	defer cancel()
+	if err := s.d.display.TurnOffLeftOut(offCtx); err != nil {
+		slog.Warn("switch off the desk's monitors; they may keep showing their last picture", "err", err)
+	}
 }
 
 // virtualScale is the scale the session gives its virtual screen: the

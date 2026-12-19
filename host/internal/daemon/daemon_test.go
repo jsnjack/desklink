@@ -172,6 +172,11 @@ func (d *deadlineDisplay) RestoreLayout(ctx context.Context, _ desktop.DisplayLa
 	return nil
 }
 
+func (d *deadlineDisplay) TurnOffLeftOut(ctx context.Context) error {
+	d.note(ctx)
+	return nil
+}
+
 // TestDisplayCallsHaveDeadlines: a call to Mutter without a deadline would
 // hang the session for good if Mutter stopped answering.
 func TestDisplayCallsHaveDeadlines(t *testing.T) {
@@ -185,6 +190,9 @@ func TestDisplayCallsHaveDeadlines(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := b.RestoreLayout(context.Background(), desktop.DisplayLayout{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.TurnOffLeftOut(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	for i, dl := range inner.deadlines {

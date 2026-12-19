@@ -184,7 +184,7 @@ func TestStreamScreen(t *testing.T) {
 		}
 		// The desk comes on before the own screen goes, so Mutter always
 		// has a monitor, then goes off again for the stand-in.
-		want := []string{"apply DP-5 eDP-1 Meta-0", "stop cast", "Mutter lays out the desk", "record virtual", "apply Meta-0"}
+		want := []string{"apply DP-5 eDP-1 Meta-0", "stop cast", "Mutter lays out the desk", "record virtual", "apply Meta-0", "switch off the rest"}
 		if !slices.Equal(m.log, want) {
 			t.Errorf("did %q, want %q", m.log, want)
 		}

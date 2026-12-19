@@ -199,6 +199,11 @@ shows it.
   exactly that. `TestConversionKeepsDesktopColours` pins the codes; when a
   driver or converter change fails it, change `StreamColor` with it
   (docs/desktop.md, Encoder).
+- A layout that leaves a monitor out does not switch that monitor off while
+  only a virtual monitor is on: Mutter switches outputs off only when a
+  physical monitor draws a frame, so the desk kept its last frame. Follow
+  every desk-off layout with `TurnOffLeftOut` (a `PowerSaveMode` 3 → 0
+  pulse; docs/desktop.md).
 - Never set `drop=true` on the appsink: a dropped encoded frame corrupts every
   frame that predicts from it.
 - Screen capture uses `org.gnome.Mutter.ScreenCast` directly, not the

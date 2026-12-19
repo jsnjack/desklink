@@ -242,6 +242,22 @@ refuses the configuration, the session falls back to the desk's layout with
 the virtual monitor primary to its right. When the desk was unlocked,
 someone may be there, and its monitors stay on as they were.
 
+Taking a monitor out of the configuration does not switch it off by
+itself. Mutter turns off the outputs of left-out monitors only when a
+physical monitor draws its next frame (`configure_disabled_crtcs`, called
+from the frame path in Mutter 51.2), and with the virtual monitor alone no
+physical monitor draws, so until 0.86.9 the desk kept showing the frame from
+just before the switch (seen on 2026-12-19: the wallpaper and a top bar
+without extensions, drawn just after the unlock, on a DP-2 that Mutter no
+longer listed as on, while KMS still had its CRTC active on one unchanging
+framebuffer). After every layout that turns the desk off, the session
+therefore sets Mutter's `PowerSaveMode` to 3 and back to 0
+(`desktop.Bus.TurnOffLeftOut`): entering power saving switches off every
+output on the GPU, and leaving it lights only the monitors that draw again.
+Virtual monitors keep drawing during power saving, so the client's picture
+goes on. If the call fails, the session logs a warning and goes on with the
+desk showing that frame.
+
 The session sets the virtual monitor's scale (`hello.scale`, 200 % by default
 and also when the hello asks for one outside 1 to 3, the nearest scale Mutter
 supports), so a 2560×1600 tablet gets a 1280×800-point interface. A `scale`

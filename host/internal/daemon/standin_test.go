@@ -73,7 +73,7 @@ func TestScreensOffWhileMirroring(t *testing.T) {
 	}
 
 	f.s.setDesk(f.s.ctx, true)
-	if want := []string{"record virtual", "stop cast", "apply Meta-0"}; !slices.Equal(m.log, want) {
+	if want := []string{"record virtual", "stop cast", "apply Meta-0", "switch off the rest"}; !slices.Equal(m.log, want) {
 		t.Errorf("did %q, want %q: the stand-in's cast starts before the mirror's stops", m.log, want)
 	}
 	standingIn(t, f, m, "eDP-1", 2560, 1600, 1.3333333)
@@ -134,7 +134,7 @@ func TestStandIn(t *testing.T) {
 		if err := f.s.placeNewScreen(f.s.ctx); err != nil {
 			t.Fatal(err)
 		}
-		if want := []string{"record virtual", "apply Meta-0"}; !slices.Equal(m.log, want) {
+		if want := []string{"record virtual", "apply Meta-0", "switch off the rest"}; !slices.Equal(m.log, want) {
 			t.Errorf("did %q, want %q: DP-5 itself is never recorded", m.log, want)
 		}
 		standingIn(t, f, m, "DP-5", 2560, 1440, 1)
@@ -212,7 +212,7 @@ func TestStandIn(t *testing.T) {
 		if err := f.s.switchStream(f.s.ctx, withScreen(dlnet.ScreenOwn, "")); err != nil {
 			t.Fatal(err)
 		}
-		if want := []string{"apply DP-5 eDP-1 Meta-0", "stop cast", "record virtual", "apply Meta-0"}; !slices.Equal(m.log, want) {
+		if want := []string{"apply DP-5 eDP-1 Meta-0", "stop cast", "record virtual", "apply Meta-0", "switch off the rest"}; !slices.Equal(m.log, want) {
 			t.Errorf("did %q, want %q", m.log, want)
 		}
 		if got := m.layout(t); !got.Equal(standInAlone(2, "v1")) || f.s.screenMode() != dlnet.ScreenOwn || f.s.standIn != "" {

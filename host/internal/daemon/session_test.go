@@ -390,14 +390,14 @@ func TestNewQuality(t *testing.T) {
 
 // fakeMutter is Mutter's monitor configuration for a desk with DP-5 and the
 // built-in eDP-1, plus the virtual monitor Meta-0 while a cast runs. log
-// records in order each layout applied, by the connectors it turns on, and
-// the cast stopping.
+// records in order each layout applied, by the connectors it turns on, the
+// left-out monitors switched off, and the cast stopping.
 type fakeMutter struct {
 	st  desktop.DisplayState
 	log []string
 	// failApply and failState are how many ApplyLayout and DisplayState
-	// calls fail next.
-	failApply, failState int
+	// calls fail next, failOff how many TurnOffLeftOut calls.
+	failApply, failState, failOff int
 	// afterCast is the layout Mutter applies by itself once the virtual
 	// monitor has gone: the user's saved one, or, when nil, nothing.
 	afterCast *desktop.DisplayLayout
@@ -645,6 +645,19 @@ func (m *fakeMutter) RestoreLayout(ctx context.Context, l desktop.DisplayLayout)
 	return m.ApplyLayout(ctx, st.Serial, l)
 }
 
+func (m *fakeMutter) TurnOffLeftOut(ctx context.Context) error {
+	if err := m.ended(ctx); err != nil {
+		return err
+	}
+	if m.failOff > 0 {
+		m.failOff--
+		m.log = append(m.log, "switching off failed")
+		return errors.New("no reply")
+	}
+	m.log = append(m.log, "switch off the rest")
+	return nil
+}
+
 func (m *fakeMutter) stopCast(ctx context.Context, c *desktop.Capture) error {
 	if err := m.ended(ctx); err != nil {
 		return err
@@ -739,20 +752,21 @@ func TestOwnScreenLayout(t *testing.T) {
 		{Scale: 2, Primary: true, Monitors: []desktop.MonitorAssignment{{Connector: virtualConnector, ModeID: "v"}}},
 	}}
 	cases := []struct {
-		name      string
-		locked    bool
-		failApply int
-		want      desktop.DisplayLayout
-		log       []string
+		name               string
+		locked             bool
+		failApply, failOff int
+		want               desktop.DisplayLayout
+		log                []string
 	}{
-		{"a locked desk's monitors go off, the virtual screen alone and primary", true, 0, virtualOnly, []string{"apply Meta-0"}},
-		{"an unlocked desk keeps its layout, the virtual screen right of it and primary", false, 0, beside(true), []string{"apply DP-5 eDP-1 Meta-0"}},
-		{"a locked desk keeps its monitors if Mutter refuses to turn them off", true, 1, beside(true), []string{"apply failed", "apply DP-5 eDP-1 Meta-0"}},
+		{"a locked desk's monitors go off, the virtual screen alone and primary", true, 0, 0, virtualOnly, []string{"apply Meta-0", "switch off the rest"}},
+		{"an unlocked desk keeps its layout, the virtual screen right of it and primary", false, 0, 0, beside(true), []string{"apply DP-5 eDP-1 Meta-0"}},
+		{"a locked desk keeps its monitors if Mutter refuses to turn them off", true, 1, 0, beside(true), []string{"apply failed", "apply DP-5 eDP-1 Meta-0"}},
+		{"the virtual screen stays alone when the desk's monitors cannot be switched off", true, 0, 1, virtualOnly, []string{"apply Meta-0", "switching off failed"}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			f, m := castingFixture(t, c.locked)
-			m.failApply = c.failApply
+			m.failApply, m.failOff = c.failApply, c.failOff
 			f.s.arrangeVirtualScreen(f.s.ctx)
 			if got := m.layout(t); !got.Equal(c.want) {
 				t.Errorf("layout %+v, want %+v", got.Logical, c.want.Logical)
@@ -1108,7 +1122,7 @@ func TestOwnScreenCleanup(t *testing.T) {
 					t.Fatal(err)
 				}
 			},
-			log:  []string{"apply Meta-0", "apply DP-5 eDP-1 Meta-0", "stop cast", "Mutter lays out the desk"},
+			log:  []string{"apply Meta-0", "switch off the rest", "apply DP-5 eDP-1 Meta-0", "stop cast", "Mutter lays out the desk"},
 			want: deskBefore(),
 		},
 		{
@@ -1551,7 +1565,7 @@ func TestOwnScreenResize(t *testing.T) {
 			name:    "a desk the session found locked comes on while the screen is replaced, then goes off again",
 			locked:  true,
 			want:    alone(2),
-			log:     []string{"apply DP-5 eDP-1 Meta-0", "stop cast", "Mutter lays out the desk", "record virtual", "apply Meta-0"},
+			log:     []string{"apply DP-5 eDP-1 Meta-0", "stop cast", "Mutter lays out the desk", "record virtual", "apply Meta-0", "switch off the rest"},
 			corners: [2][2]float64{{0, 0}, {1, 1}},
 		},
 		{
@@ -1570,7 +1584,7 @@ func TestOwnScreenResize(t *testing.T) {
 			},
 			locked:  true,
 			want:    alone(1.25),
-			log:     []string{"apply DP-5 eDP-1 Meta-0", "stop cast", "Mutter lays out the desk", "record virtual", "apply Meta-0"},
+			log:     []string{"apply DP-5 eDP-1 Meta-0", "stop cast", "Mutter lays out the desk", "record virtual", "apply Meta-0", "switch off the rest"},
 			corners: [2][2]float64{{0, 0}, {1, 1}},
 		},
 		{
@@ -1592,7 +1606,7 @@ func TestOwnScreenResize(t *testing.T) {
 				}
 			},
 			want:    alone(2),
-			log:     []string{"apply DP-5 eDP-1 Meta-0", "stop cast", "Mutter lays out the desk", "record virtual", "apply Meta-0"},
+			log:     []string{"apply DP-5 eDP-1 Meta-0", "stop cast", "Mutter lays out the desk", "record virtual", "apply Meta-0", "switch off the rest"},
 			corners: [2][2]float64{{0, 0}, {1, 1}},
 		},
 	}
