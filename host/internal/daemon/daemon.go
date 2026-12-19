@@ -59,6 +59,14 @@ type display interface {
 	TurnOffLeftOut(ctx context.Context) error
 }
 
+// locker reads whether the user's session is locked, and locks and unlocks
+// it: *desktop.Bus, or a fake in tests.
+type locker interface {
+	Locked(ctx context.Context) (bool, error)
+	LockSession(ctx context.Context) error
+	UnlockSession(ctx context.Context) (bool, error)
+}
+
 // caster starts screen casts: *desktop.ScreenCast, or a fake in tests.
 type caster interface {
 	Start(ctx context.Context, connector string, pointerApart bool) (*desktop.Capture, error)
@@ -130,6 +138,8 @@ type Daemon struct {
 	allow       func(netip.Addr) bool
 	clipboard   *desktop.Clipboard
 	launcher    *desktop.Launcher
+	// locks is bus, apart so that tests can fake the lock (lock.go).
+	locks locker
 	// notifier shows notices at the desk; nil in tests.
 	notifier *desktop.Notifier
 	// saved puts the paths of files devices send on the clipboard; nil in
@@ -308,6 +318,7 @@ func setup(opts Options) (*Daemon, *tls.Config, error) {
 		return nil, nil, err
 	}
 	d.display = boundedDisplay{d.bus}
+	d.locks = d.bus
 	d.cast = desktop.NewScreenCast(d.bus.Session)
 	d.stopCast = func(ctx context.Context, c *desktop.Capture) error { return c.Close(ctx) }
 	d.castOpen = func(ctx context.Context, c *desktop.Capture) bool { return c.Open(ctx) }

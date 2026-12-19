@@ -93,6 +93,12 @@
     <string name="desk_off_explain">Every window moves here; they go back when the desk turns on</string>
     <string name="hud_primary_short">Top bar and overview here</string>
     <string name="hud_desk_off_short">Brings every window here</string>
+    <string name="label_use_desk">Use the Desk</string>
+    <string name="hud_use_desk_short">Locks the computer; unlock it at the desk</string>
+    <string name="use_desk_explain">Locks the computer and turns the desk\'s monitors on. Unlock there with your password to use the desk and this screen together</string>
+    <string name="action_lock">Lock</string>
+    <string name="locked_line">Locked at the desk. Unlock there to use both screens.</string>
+    <string name="action_unlock_here">Unlock from Here</string>
     <string name="hud_link">%1$s · %2$d ms · %3$d fps</string>
     <string name="hud_keyboard">Keyboard</string>
     <string name="hud_trackpad">Trackpad</string>

@@ -74,6 +74,14 @@ class HudStateTest {
     }
 
     @Test
+    fun offersUseTheDeskWhenTheHostKeepsTheDeskDark() {
+        assertFalse(hud(StreamSession.State.Streaming(own)).screen!!.useDesk)
+        val dark = hud(StreamSession.State.Streaming(own.copy(deskOff = null, useDesk = true))).screen!!
+        assertTrue(dark.useDesk)
+        assertNull(dark.deskOff)
+    }
+
+    @Test
     fun leavesTheScreenSectionOutWhenTheHostDoesNotReportIt() {
         assertNull(hud(StreamSession.State.Streaming(own.copy(screen = ""))).screen)
     }

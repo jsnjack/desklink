@@ -89,6 +89,11 @@ func TestControlsFor(t *testing.T) {
 			dlnet.SessionInfo{Screen: dlnet.ScreenOwn, Scale: 2, DeskOff: &on},
 			screenControls{screen: true, scale: true, deskOff: true},
 		},
+		{
+			"a desk the session keeps dark offers Use the Desk instead of a desk switch",
+			dlnet.SessionInfo{Screen: dlnet.ScreenOwn, Scale: 2, UseDesk: true},
+			screenControls{screen: true, scale: true, useDesk: true},
+		},
 		{"an unknown screen value offers no screen choice", dlnet.SessionInfo{Screen: "other"}, screenControls{}},
 		{
 			"two monitors offer a choice of the one to mirror",

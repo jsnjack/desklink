@@ -27,8 +27,9 @@ sealed interface HudLink {
  * The HUD's Screen section: own screen or mirror ([mode], a [ScreenMode]
  * value); the [monitors] to choose from, only while mirroring more than one,
  * with the one [mirroring]; the own screen's [scale] (null when mirroring);
- * and the Primary screen and Desk screens off switches, null when the
- * session does not offer them.
+ * the Primary screen and Desk screens off switches, null when the session
+ * does not offer them; and [useDesk], whether it offers Use the Desk
+ * instead, for a desk it keeps dark because it found it locked.
  */
 data class HudScreen(
     val mode: String,
@@ -37,6 +38,7 @@ data class HudScreen(
     val scale: Double? = null,
     val primary: Boolean? = null,
     val deskOff: Boolean? = null,
+    val useDesk: Boolean = false,
 ) {
     /** Whether − can make the scale smaller. */
     val canShrink: Boolean get() = scale != null && scale > OwnScale.MIN + 0.01
@@ -120,6 +122,7 @@ fun hudUiState(
             scale = it.scale.takeIf { s -> it.screen == ScreenMode.OWN && s > 0 },
             primary = it.primary,
             deskOff = it.deskOff,
+            useDesk = it.useDesk,
         )
     }
     val session = info?.let {

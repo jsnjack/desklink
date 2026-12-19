@@ -141,6 +141,9 @@ func (s *session) typeText(ctx context.Context, m dlnet.Message) error {
 	if n > dlnet.MaxTypeChars {
 		return fmt.Errorf("type: %d characters are more than the %d one message may carry", n, dlnet.MaxTypeChars)
 	}
+	if s.inputIsPaused() {
+		return errLocked
+	}
 	typer, err := s.typerFor(ctx)
 	if err != nil {
 		return err

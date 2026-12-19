@@ -89,6 +89,16 @@ class HudSheetTest {
         assertEquals(emptyList<String>(), actions.calls)
     }
 
+    // A desk the session found locked stays dark: Use the Desk instead of Screens Off.
+    @Test
+    fun useTheDeskLocksTheComputerForTheDesk() {
+        val dark = state.copy(screen = HudScreen(ScreenMode.OWN, scale = 2.0, useDesk = true))
+        scenario.onActivity { it.setContent { MaterialTheme(colorScheme = darkColorScheme()) { HudSheet(dark, actions) } } }
+        compose.onNodeWithText(app.getString(R.string.label_desk_off)).assertDoesNotExist()
+        compose.onNodeWithText(app.getString(R.string.label_use_desk)).performScrollTo().performClick()
+        assertEquals(listOf("useDesk"), actions.calls)
+    }
+
     @Test
     fun aMenuChoiceSetsKeepAwake() {
         compose.onNodeWithText(app.getString(R.string.hud_keep_awake)).performScrollTo().performClick()
@@ -161,6 +171,7 @@ class HudSheetTest {
         override fun changeScale(direction: Int) { calls += "scale $direction" }
         override fun setPrimary(on: Boolean) { calls += "primary $on" }
         override fun setDeskOff(off: Boolean) { calls += "deskOff $off" }
+        override fun useDesk() { calls += "useDesk" }
         override fun setMic(on: Boolean) { calls += "mic $on" }
         override fun setKeepAwake(minutes: Int) { calls += "keepAwake $minutes" }
         override fun setLockAfter(on: Boolean) { calls += "lockAfter $on" }

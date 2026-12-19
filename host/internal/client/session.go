@@ -476,6 +476,20 @@ func (s *Session) SetDeskOff(off bool) error {
 	return s.send(dlnet.MsgDesk, dlnet.DeskChange{Off: off})
 }
 
+// UseDesk locks the computer, so whoever is at the desk can unlock it there
+// and use it beside this screen (SessionInfo.UseDesk). The session pauses
+// until the unlock (SessionInfo.Paused).
+func (s *Session) UseDesk() error {
+	return s.send(dlnet.MsgUseDesk, struct{}{})
+}
+
+// Unlock unlocks the computer from this client while the session is paused
+// (SessionInfo.Paused); the session goes on as before the lock, the desk's
+// monitors dark beside its own screen.
+func (s *Session) Unlock() error {
+	return s.send(dlnet.MsgUnlock, struct{}{})
+}
+
 // Mirror switches a mirroring session to the host's monitor on connector, one
 // of SessionInfo.Monitors. The host answers with a new SessionInfo, or with
 // an error that Events.Notice reports.

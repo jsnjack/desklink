@@ -973,7 +973,11 @@ a dropped link asks for it too.
   stand-in of the monitor's size instead (docs/desktop.md). It shows only
   when the host reports `desk_off`, so not for a session that found the
   desk locked, which keeps it dark, nor while mirroring on hosts before
-  0.85.
+  0.85. In its place such a session shows **Use the Desk** (when the host
+  reports `use_desk`): a tap sends `use_desk`, which locks the computer, and
+  closes the tools; the desk lights up with the lock screen, and once the
+  password is typed there the tablet's screen comes back beside the desk
+  ("Locked at the desk" below).
 - **Picture**: **Quality**, a menu of the presets with their explanations;
   **Codec**, AV1 or HEVC, showing the codec the stream runs in, AV1
   disabled without a hardware decoder; **Sharp Colour**, which starts
@@ -1220,6 +1224,23 @@ an attempt that was given up are ignored, and its socket, if it opens late,
 is closed without sending `hello`. The Android clipboard is sent when the app
 regains focus (Android only lets the focused app read it), and text from the
 host replaces the Android clipboard.
+
+## Locked at the desk
+
+While the computer is locked during a session (`session.paused` is
+`locked`: someone pressed Super+L at the desk, or Use the Desk), GNOME
+stops the screen cast and the host drops the tablet's input, so the
+password is typed at the desk (docs/desktop.md, "Locking during a
+session"). The session stays connected: the last frame stays under the
+reconnect's grey, with a card at the top (`LockedOverlay`) that says
+"Locked at the desk. Unlock there to use both screens." and offers
+**Unlock from Here** (`unlock`), for a lock the user did not mean, which
+brings the tablet's screen back with the desk dark as before, and
+**Disconnect**. Once the computer is unlocked the host describes the
+session again without `paused` and the card goes. Unlocked at the desk, the
+tablet's screen comes back beside the desk's monitors, GNOME's top bar stays
+on the desk, and Screens Off and Primary screen appear as beside an
+unlocked desk. Hosts before this end the session when the computer locks.
 
 ## Clipboard images
 

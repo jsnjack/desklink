@@ -78,6 +78,9 @@ type screenControls struct {
 	// primary and deskOff: the host includes these only while the session
 	// can switch them.
 	primary, deskOff bool
+	// useDesk: the session keeps a desk it found locked dark, and can lock
+	// the computer for someone at the desk to unlock.
+	useDesk bool
 	// monitors: the host lists more than one monitor to mirror.
 	monitors bool
 	// mic: hosts that offer the virtual microphone always include it.
@@ -90,6 +93,7 @@ func controlsFor(info dlnet.SessionInfo) screenControls {
 		scale:    info.Screen == dlnet.ScreenOwn && info.Scale > 0,
 		primary:  info.Primary != nil,
 		deskOff:  info.DeskOff != nil,
+		useDesk:  info.UseDesk,
 		monitors: len(info.Monitors) > 1,
 		mic:      info.Mic != nil,
 	}
@@ -135,6 +139,7 @@ type screenSettings struct {
 	scaleUp     *gtk.Button
 	primary     *adw.SwitchRow
 	deskOff     *adw.SwitchRow
+	useDesk     *adw.ActionRow
 	keepAwake   *adw.ToggleGroup
 	lockAfter   *adw.SwitchRow
 	micList     *gtk.ListBox
@@ -233,6 +238,18 @@ func newScreenSettings(v *streamView) *screenSettings {
 	s.rows.Append(s.scaleRow)
 	s.rows.Append(s.primary)
 	s.rows.Append(s.deskOff)
+	s.useDesk = adw.NewActionRow()
+	s.useDesk.SetTitle("Use the Desk")
+	s.useDesk.SetSubtitle("Locks the computer and turns the desk's monitors on; unlock there to use both screens")
+	lockDesk := gtk.NewButtonWithLabel("Lock")
+	lockDesk.SetVAlign(gtk.AlignCenter)
+	lockDesk.ConnectClicked(func() {
+		s.dialog.Close()
+		v.useDesk()
+	})
+	s.useDesk.AddSuffix(lockDesk)
+	s.useDesk.SetActivatableWidget(lockDesk)
+	s.rows.Append(s.useDesk)
 
 	s.keepAwake = adw.NewToggleGroup()
 	s.keepAwake.SetHomogeneous(true)
@@ -385,7 +402,8 @@ func (s *screenSettings) show(info dlnet.SessionInfo, scale float64, set client.
 	if c.deskOff {
 		s.deskOff.SetActive(*info.DeskOff)
 	}
-	s.rows.SetVisible(c.scale || c.primary || c.deskOff)
+	s.useDesk.SetVisible(c.useDesk)
+	s.rows.SetVisible(c.scale || c.primary || c.deskOff || c.useDesk)
 	s.lockAfter.SetActive(info.LockAfter)
 	s.micList.SetVisible(c.mic)
 	if c.mic {

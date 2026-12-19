@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/godbus/dbus/v5"
@@ -43,6 +44,11 @@ const (
 type Bus struct {
 	System  *dbus.Conn
 	Session *dbus.Conn
+
+	// lockMu guards lockSession, the logind object of the user's graphical
+	// session as Locked last found it.
+	lockMu      sync.Mutex
+	lockSession dbus.BusObject
 }
 
 // ConnectBus connects to both buses.
@@ -204,6 +210,30 @@ func (b *Bus) SessionLocked(ctx context.Context) (bool, error) {
 		return false, err
 	}
 	return b.sessionLocked(ctx, session)
+}
+
+// Locked reports whether the user's graphical session is locked, as
+// SessionLocked does, but looks the session up only once and again after a
+// failed read: a remote session reads it twice a second to notice the
+// computer locking (daemon/lock.go).
+func (b *Bus) Locked(ctx context.Context) (bool, error) {
+	b.lockMu.Lock()
+	session := b.lockSession
+	b.lockMu.Unlock()
+	if session == nil {
+		var err error
+		if session, err = b.displaySession(ctx); err != nil {
+			return false, err
+		}
+	}
+	locked, err := b.sessionLocked(ctx, session)
+	b.lockMu.Lock()
+	b.lockSession = session
+	if err != nil {
+		b.lockSession = nil
+	}
+	b.lockMu.Unlock()
+	return locked, err
 }
 
 // ErrNoGraphicalSession says that the user is not logged in to a graphical

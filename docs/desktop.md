@@ -26,9 +26,10 @@ On an authenticated WebSocket the host waits for `hello`, then:
    notification at the desk, "<device> connected and unlocked this computer"
    or "<device> connected" (see "Notifications").
 4. Serves control messages until the WebSocket closes, the pipeline fails or
-   the client's UDP traffic stops. Clients send telemetry and held input every
-   250 ms and keepalives every 2 s, so when no authenticated datagram has come
-   from the client for 10 s (`mediaTimeout`, counted from when `session` was
+   the client's UDP traffic stops. A computer that locks meanwhile pauses the
+   session instead of ending it ("Locking during a session"). Clients send
+   telemetry and held input every 250 ms and keepalives every 2 s, so when no
+   authenticated datagram has come from the client for 10 s (`mediaTimeout`, counted from when `session` was
    sent), the UDP path is lost: the host sends `error` and ends the session,
    and `cleanup` releases held input and locks the desk again as usual.
 
@@ -361,8 +362,9 @@ virtual monitor stops delivering frames when the layout changes around it
 during the cast (with the desk turned off it sent two frames in the next
 30 s, so the client's picture froze, through 0.63). Only a session whose client turned the
 monitors off turns them on: a session that found the desk locked keeps them
-dark, because the desk is unlocked while it runs. Placing the screen again
-keeps them off, and the end of the session turns them on as for a locked
+dark, because the desk is unlocked while it runs, until someone locks the
+computer and unlocks it at the desk ("Locking during a session"). Placing
+the screen again keeps them off, and the end of the session turns them on as for a locked
 desk (`session.giveDeskBack`). Input maps onto the virtual monitor's place in the
 desktop like onto any monitor (below); with the desk's monitors off, that
 place is the whole desktop.
@@ -465,6 +467,70 @@ of a session that found the desk locked, a stand-in's desk may always come
 on again: a client that mirrors a locked desk shows the unlocked desktop at
 the desk anyway, as without Screens Off. The end of the session turns the
 desk on before the stand-in goes, as for the own screen (`giveDeskBack`).
+
+### Locking during a session (`daemon/lock.go`)
+
+GNOME closes every screen cast while the computer is locked (see the lock
+screen under "Typing text"), and its lock screen covers every monitor, the
+client's own screen included: one login session cannot be locked at the desk
+and unlocked on the client. So a session that found the desk locked keeps
+the desk dark, and the way to use the desk during it goes through the lock.
+Someone at the dark desk presses Super+L, or the client sends `use_desk`
+(Use the Desk, offered while `session.use_desk` says the session keeps the
+desk dark), which locks the computer through logind. GNOME stops the cast,
+Mutter takes the own screen out of the layout and turns the desk's monitors
+on with the lock screen. Whoever types the password there gets the desk,
+and the client its screen beside it.
+
+The session watches logind's `LockedHint` twice a second (`watchLock`,
+`desktop.Bus.Locked`, which looks the session up once). A pipeline that
+fails is first given 2 s to show a lock (`pipelineFailed`, `lockSettle`),
+because the cast may close before `LockedHint` changes; a pipeline the
+session has replaced or stopped no longer counts. When the computer locks,
+the session pauses (`pause`) instead of ending:
+
+- It stops the client's input first (`pauseInput`: injection holds a read
+  lock, so once the write lock is taken none is under way) and releases
+  every key, button and pen contact the client held, so no key of the
+  client's reaches the lock screen and none repeats there. Text to type is
+  refused, and so are `launch`, `stream`, `scale`, `primary`, `desk` and
+  `mirror` (`allowedWhilePaused`); a `resize` sets the own screen's size
+  for when it comes back, and quality changes only set the next pipeline's.
+- It stops the pipeline and lets the cast go. For a virtual screen it waits
+  until Mutter has taken the monitor out of the layout (`waitVirtualGone`);
+  if the desk's monitors are then still off, it turns them on as before the
+  session (`restoreDesk`). Nothing else in the layout changes.
+- It keeps the client's connection, the sound, the microphone and the
+  keepalives, and resends `session` with `paused` `locked`, the screen it
+  will show again and no switches.
+
+When `LockedHint` turns false the session shows its screen again (`resume`):
+the same kind of screen as before the lock, a new virtual cast or the
+monitor it mirrored, tried again for up to 3 s while GNOME still refuses
+casts as it puts the lock screen away (`startCaptureAgain`). The client's
+input was dropped, so an unlock the session sees came from the desk, and
+whoever typed the password is there (`handToDesk`): the session counts as
+one that found the desk unlocked, owes no relock and forgets `lock_after`,
+so the desk stays unlocked when the client leaves; the desk's monitors stay
+on, the client's screen goes right of them, and GNOME's top bar stays on the
+desk. Placing the new screen makes Mutter lay out every monitor once, so the
+desk flickers as at any Second Desk start. Screens Off and Primary screen
+then work as beside an unlocked desk.
+
+The client may unlock the computer itself while paused (`unlock`, Unlock
+from Here), for a lock it did not mean: the session records the relock,
+unlocks through logind as a session start does, and shows its screen as
+before the lock, the desk's monitors off beside the own screen as for a desk
+found locked. The desk shows the desktop for the moment between the unlock
+and the new screen's layout, as at every connection to a locked desk. An
+unlock whose reply was lost still counts as the client's when the watch sees
+it. A client that disconnects while paused leaves the desk locked and lit.
+
+Locking with the desk lit (an unlocked desk, or mirroring) pauses the session
+the same way and brings it back beside the desk after an unlock there. A
+reconnect while paused (the tablet changed networks) is a new session that
+unlocks the desk and turns it dark again, as any connection to a locked desk
+does.
 
 ### Changing the stream during a session (`daemon/stream.go`)
 
@@ -715,7 +781,8 @@ takes no context.
 DeskLink never changes the desk's monitors' modes, positions or scales: GNOME
 users see that as screens switching under them. The exception is a session
 with its own screen that found the desk locked, which turns the desk's
-monitors off until it ends (above). A mirrored monitor is
+monitors off until it ends or someone unlocks the computer at the desk
+(above). A mirrored monitor is
 streamed as it is and `vapostproc` scales it to the stream with black borders
 for another shape. A layout saved in `state.json` by an older version (which
 switched resolutions) is reapplied once at startup, only if the monitors
@@ -1391,8 +1458,9 @@ locked (session mode `unlock-dialog` has `allowScreencast` false, and
 `main.js` calls `inhibit_remote_access`), and Mutter then closes every
 screen-cast and remote desktop session and refuses new ones ("Session
 creation inhibited"). Text therefore never reaches the lock screen's password
-field; the session's cast closes with it as it always did, and uinput keys
-are unaffected.
+field. The session's cast closes with it, and the session pauses and drops
+the client's keys too until the computer is unlocked ("Locking during a
+session").
 
 Keys and text keep the order the client sent them in (docs/protocol.md,
 "Text and keys"): `readControl` puts `type` messages into a queue of their

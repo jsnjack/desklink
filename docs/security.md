@@ -64,7 +64,16 @@ trusted, and the network between office and home may not be.
   session turns the desk's monitors off until it ends, so a passer-by sees
   dark screens instead of the unlocked desktop. This only hides the screen:
   the desk's own keyboard and mouse still work and act on the unlocked
-  session, and plugging in a monitor can bring the screens back. If the desk
+  session, and plugging in a monitor can bring the screens back. The desk
+  comes back during the session only through the lock: Super+L at the desk,
+  or the client's Use the Desk, locks the computer, the session pauses and
+  drops the client's input (so no key of the client's reaches the lock
+  screen), and the desk's monitors show the lock screen. A password typed at
+  the desk then gives that person the desk beside the client's screen, and
+  the session no longer locks the desk when it ends, since someone is at
+  it. The client's Unlock from Here unlocks through logind instead and keeps
+  the desk dark and the relock owed; for that moment the desk shows the
+  desktop, as at every connection to a locked desk. If the desk
   was unlocked as the client connected, or the client mirrors a monitor, the
   desk's monitors stay on and show the session, unless the client turned
   them off (Screens Off), which it may undo. When the session ends, the

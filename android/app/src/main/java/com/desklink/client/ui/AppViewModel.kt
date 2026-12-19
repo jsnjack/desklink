@@ -618,6 +618,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
+     * Locks the computer, so that whoever is at the desk can unlock it there
+     * and use it beside the tablet; the session pauses until the unlock.
+     */
+    fun useDesk() {
+        _session.value?.useDesk()
+    }
+
+    /**
+     * Unlocks the computer from the tablet while the session is paused; the
+     * session goes on with the desk's monitors dark, as before the lock.
+     */
+    fun unlockHere() {
+        _session.value?.unlock()
+    }
+
+    /**
      * Saves whether the tablet plays the host's sound. A session with it
      * switches at once, or connects again on a host that cannot add the
      * sound to a running session.

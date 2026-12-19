@@ -492,6 +492,7 @@ internal object NoHudActions : HudActions {
     override fun changeScale(direction: Int) = Unit
     override fun setPrimary(on: Boolean) = Unit
     override fun setDeskOff(off: Boolean) = Unit
+    override fun useDesk() = Unit
     override fun setMic(on: Boolean) = Unit
     override fun setKeepAwake(minutes: Int) = Unit
     override fun setLockAfter(on: Boolean) = Unit

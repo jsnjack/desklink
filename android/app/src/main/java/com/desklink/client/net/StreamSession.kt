@@ -1096,6 +1096,18 @@ class StreamSession(
         send(MsgType.DESK, ProtocolJson.encodeToJsonElement(DeskChange.serializer(), DeskChange(off)))
     }
 
+    /**
+     * Locks the computer so that whoever is at the desk can unlock it there
+     * and use it beside the tablet's screen; the session pauses until then.
+     */
+    fun useDesk() = send(MsgType.USE_DESK, JsonObject(emptyMap()))
+
+    /**
+     * Unlocks the computer from the tablet while the session is paused; the
+     * session goes on as before the lock, with the desk's monitors dark.
+     */
+    fun unlock() = send(MsgType.UNLOCK, JsonObject(emptyMap()))
+
     /** Asks the host for its clipboard. */
     fun requestClipboard() = send(MsgType.CLIPBOARD_REQUEST, JsonObject(emptyMap()))
 

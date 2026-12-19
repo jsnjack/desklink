@@ -15,6 +15,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -61,6 +62,7 @@ import com.desklink.client.audio.MicPolicy
 import com.desklink.client.input.InputView
 import com.desklink.client.input.LinuxKeyCodes
 import com.desklink.client.input.TouchMode
+import com.desklink.client.model.Paused
 import com.desklink.client.model.SessionInfo
 import com.desklink.client.model.StreamPreset
 import com.desklink.client.model.StreamSize
@@ -182,6 +184,9 @@ fun StreamScreen(vm: AppViewModel, session: StreamSession, showControls: Boolean
         }
         if (!showControls) return@Box
         reconnecting?.let { ReconnectingOverlay(it) }
+        if (streaming?.info?.paused == Paused.LOCKED) {
+            LockedOverlay(onUnlock = vm::unlockHere, onDisconnect = vm::disconnect)
+        }
         val showStats by vm.showStats.collectAsStateWithLifecycle()
         if (showStats && streaming != null) {
             val placed = videoRect(viewSize.width, viewSize.height, info.width, info.height)
@@ -268,6 +273,30 @@ internal fun ReconnectingOverlay(state: StreamSession.State.Reconnecting) {
             style = MaterialTheme.typography.labelMedium,
             color = colorResource(R.color.hud_text),
         )
+    }
+}
+
+/**
+ * While the computer is locked during the session: the last frame stays
+ * under the same grey as while reconnecting, with a card at the top that
+ * says to unlock at the desk, and Unlock from Here and Disconnect. The host
+ * drops the tablet's input meanwhile, so the password is typed at the desk.
+ */
+@Composable
+internal fun LockedOverlay(onUnlock: () -> Unit, onDisconnect: () -> Unit) {
+    Box(Modifier.fillMaxSize().background(RECONNECT_VEIL), contentAlignment = Alignment.TopCenter) {
+        Column(
+            Modifier.padding(top = 12.dp, start = 16.dp, end = 16.dp).clip(DeskShape).background(colorResource(R.color.hud_scrim))
+                .border(1.dp, colorResource(R.color.hud_edge), DeskShape).padding(horizontal = 20.dp, vertical = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(stringResource(R.string.locked_line), style = MaterialTheme.typography.bodyMedium, color = colorResource(R.color.hud_text))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                PrimaryButton(onUnlock) { Text(stringResource(R.string.action_unlock_here)) }
+                QuietButton(onDisconnect) { Text(stringResource(R.string.action_disconnect)) }
+            }
+        }
     }
 }
 
@@ -404,6 +433,11 @@ private class ViewModelHudActions(
     override fun setPrimary(on: Boolean) = vm.setPrimary(hostId, on)
 
     override fun setDeskOff(off: Boolean) = vm.setDeskOff(hostId, off)
+
+    override fun useDesk() {
+        vm.useDesk()
+        vm.setHudOpen(false)
+    }
 
     override fun setMic(on: Boolean) {
         when (MicPolicy.toggle(on, vm.micPermitted())) {

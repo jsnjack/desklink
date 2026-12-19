@@ -67,6 +67,9 @@ type streamView struct {
 	picture    *gtk.Picture
 	status     *gtk.Box
 	label      *gtk.Label
+	// lockedCard shows while the computer is locked during the session
+	// (locked.go).
+	lockedCard *gtk.Box
 	apps       *gtk.ListBox
 	search     *gtk.SearchEntry
 	appsDialog *adw.Dialog
@@ -170,9 +173,12 @@ func newStreamView(w *window) *streamView {
 	v.status.Append(spinner)
 	v.status.Append(v.label)
 
+	v.lockedCard = v.buildLockedCard()
+
 	overlay := gtk.NewOverlay()
 	overlay.SetChild(v.picture)
 	overlay.AddOverlay(v.status)
+	overlay.AddOverlay(v.lockedCard)
 	overlay.AddOverlay(v.transfers.card)
 	overlay.AddController(v.transfers.dropTarget())
 	v.root.SetContent(overlay)
@@ -684,6 +690,7 @@ func (e *sessionEvents) SessionInfo(info dlnet.SessionInfo) {
 		}
 		v.settings.show(info, v.scale, v.w.opts.Store.Settings(v.profile.ID))
 		v.syncMic(info)
+		v.showPaused(info)
 		// The stream is ready only when the host's first UDP datagram
 		// arrives (MediaReady), not when it describes the stream.
 		if !v.mediaUp {
@@ -862,6 +869,7 @@ func (v *streamView) teardown() {
 	v.session = nil
 	v.live.Store(nil)
 	v.settings.reset()
+	v.lockedCard.SetVisible(false)
 	if v.appsDialog.Parent() != nil {
 		v.appsDialog.Close()
 	}

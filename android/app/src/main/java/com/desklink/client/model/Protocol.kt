@@ -354,6 +354,12 @@ object MsgType {
 
     /** Turns exact tiles on or off ([TilesChange]); tile messages are binary ([TileWire]). */
     const val TILES = "tiles"
+
+    /** Locks the computer for someone at the desk to unlock, while [SessionInfo.useDesk]; no payload. */
+    const val USE_DESK = "use_desk"
+
+    /** Unlocks the computer from the tablet while [SessionInfo.paused]; no payload. */
+    const val UNLOCK = "unlock"
     const val REQ_IDR = "req_idr"
     const val ERROR = "error"
 }
@@ -669,7 +675,25 @@ data class SessionInfo(
      * screen by connecting again.
      */
     val stream: Boolean? = null,
+    /**
+     * [Paused.LOCKED] while the computer is locked during the session: the
+     * host sends no frames and drops the tablet's input until it is unlocked
+     * at the desk or by [MsgType.UNLOCK]; empty otherwise and from older
+     * hosts, whose sessions end when the computer locks.
+     */
+    val paused: String = "",
+    /**
+     * Set when the session keeps the desk's monitors dark because it found
+     * the desk locked, and takes [MsgType.USE_DESK]; the HUD then offers Use
+     * the Desk instead of Screens Off.
+     */
+    @SerialName("use_desk") val useDesk: Boolean = false,
 )
+
+/** Values of [SessionInfo.paused]. */
+object Paused {
+    const val LOCKED = "locked"
+}
 
 /**
  * GNOME's pointer motion for a mouse at the desk: libinput's acceleration at

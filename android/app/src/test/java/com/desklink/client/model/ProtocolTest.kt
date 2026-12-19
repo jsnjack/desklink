@@ -259,6 +259,18 @@ class ProtocolTest {
         assertEquals(0, ProtocolJson.decodeFromString(SessionInfo.serializer(), "{$base}").clipboardImages)
     }
 
+    @Test
+    fun theSessionSaysWhenItWaitsForAnUnlockAndOffersUseTheDesk() {
+        val base = """"session_id":1,"udp_port":9444,"codec":"av1","width":2560,"height":1600,"fps":120,"qp":18,"screen":"own""""
+        val paused = ProtocolJson.decodeFromString(SessionInfo.serializer(), "{$base,\"paused\":\"locked\"}")
+        assertEquals(Paused.LOCKED, paused.paused)
+        assertTrue(ProtocolJson.decodeFromString(SessionInfo.serializer(), "{$base,\"use_desk\":true}").useDesk)
+        // Older hosts leave both out: their sessions end when the computer locks.
+        val old = ProtocolJson.decodeFromString(SessionInfo.serializer(), "{$base}")
+        assertEquals("", old.paused)
+        assertTrue(!old.useDesk)
+    }
+
     // host/internal/net/control_test.go (TestScreenGeometryOnTheWire) writes
     // the same JSON; a real session also has a ladder, left out here.
     @Test

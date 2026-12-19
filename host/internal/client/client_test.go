@@ -917,6 +917,8 @@ func TestPairAndStreamAgainstHostServers(t *testing.T) {
 			{"primary back to the desk", dlnet.MsgPrimary, `{"primary":false}`, func() error { return s.SetPrimary(false) }},
 			{"desk off", dlnet.MsgDesk, `{"off":true}`, func() error { return s.SetDeskOff(true) }},
 			{"desk on", dlnet.MsgDesk, `{"off":false}`, func() error { return s.SetDeskOff(false) }},
+			{"lock for the desk", dlnet.MsgUseDesk, `{}`, s.UseDesk},
+			{"unlock from here", dlnet.MsgUnlock, `{}`, s.Unlock},
 			{"mirror another monitor", dlnet.MsgMirror, `{"connector":"DP-5"}`, func() error { return s.Mirror("DP-5") }},
 			{"another preset, codec and screen", dlnet.MsgStream, `{"codec":"hevc","fps":60,"qp":20,"screen":"mirror","monitor":"DP-5"}`, func() error {
 				return s.SetStream(dlnet.StreamChange{Codec: "hevc", FPS: 60, QP: 20, Screen: dlnet.ScreenMirror, Monitor: "DP-5"})

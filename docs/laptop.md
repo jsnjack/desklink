@@ -114,6 +114,15 @@ LAN, or through the FRITZ!Box WireGuard VPN from the office.
    sends a keepalive every 2 seconds and echoes the laptop's, so a working
    link is never that quiet.
 
+   While the computer is locked during the session (`session.paused`), the
+   host sends keepalives but no frames and drops the laptop's input, so the
+   password is typed at the desk (docs/desktop.md, "Locking during a
+   session"). The last frame stays, under a card (`viewer/locked.go`) that
+   says "Locked at the desk. Unlock there to use both screens." with
+   **Unlock from Here** (`unlock`, which brings the screen back with the
+   desk dark as before) and **Disconnect**; it goes once the host describes
+   the session again without `paused`.
+
 4. **While connected:**
    - The keyboard goes to the desktop, including Super and Alt+Tab once GNOME
      has allowed the window to inhibit shortcuts (it asks the first time).
@@ -193,7 +202,11 @@ LAN, or through the FRITZ!Box WireGuard VPN from the office.
      mirroring, moves every window there until the desk's monitors turn on
      again (`desk`); both are
      saved for the host and sent in later hellos (`primary`, `desk_off`),
-     and each appears only while the host's `session` message includes it. **Keep awake after disconnect** (Off, 1 h, 4 h, ∞ until
+     and each appears only while the host's `session` message includes it.
+     A session that keeps a desk it found locked dark shows **Use the
+     Desk** in place of Screens Off (`use_desk`): its Lock button closes the
+     dialog and locks the computer, so the desk lights up with the lock
+     screen and the password typed there brings this screen back beside it. **Keep awake after disconnect** (Off, 1 h, 4 h, ∞ until
      a client connects again, or Sleep, which suspends the computer 20 s
      after the session unless a client reconnects) keeps the computer from
      suspending after the session, so a job left running goes on

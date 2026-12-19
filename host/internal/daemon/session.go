@@ -231,6 +231,25 @@ type session struct {
 	// made. The end of the session then makes sure they are on again.
 	turnedDeskOff bool
 
+	// paused is set while the computer is locked during the session
+	// (lock.go): GNOME closed the cast, and the session waits for the unlock
+	// with the client still connected. pausedOwn and pausedMirror are what
+	// the session showed, its own screen or the monitor it mirrored or stood
+	// in for, which it shows again after the unlock. clientUnlocked is set
+	// once the client asked to unlock (MsgUnlock). Only the control loop
+	// uses these; lockEvents brings it the lock's changes.
+	paused         bool
+	pausedOwn      bool
+	pausedMirror   string
+	clientUnlocked bool
+	lockEvents     chan bool
+	// inputPaused drops the client's input while the computer is locked, so
+	// none of it reaches the lock screen. inputGate guards it, and
+	// injectInput holds it for reading while it injects, so pauseInput
+	// returns only once no injection is under way.
+	inputGate   sync.RWMutex
+	inputPaused bool
+
 	// captured is the connector the portal captures, once known.
 	captured string
 	// levelChanges tells the session loop, which owns the pipeline, that the
@@ -346,6 +365,7 @@ func (d *Daemon) runSession(parent context.Context, conn *dlnet.ControlConn, act
 	s.requestedQP = hello.QP
 	s.startQuality(hello, cfg.MinQP, cfg.MaxQP)
 	s.levelChanges = make(chan int, 1)
+	s.lockEvents = make(chan bool, 1)
 	defer s.cleanup()
 	// The session notices that it has ended only in its control loop (serve),
 	// so the watchdog tracks the setup until then: a step that hangs there
@@ -449,6 +469,7 @@ func (d *Daemon) runSession(parent context.Context, conn *dlnet.ControlConn, act
 	}()
 	go s.watchClipboard(ctx)
 	go s.typeTexts(ctx, texts)
+	go s.watchLock(ctx)
 	endSetup()
 	return s.serve(ctx, msgs)
 }
@@ -539,6 +560,13 @@ func (s *session) serve(ctx context.Context, msgs <-chan dlnet.Message) error {
 			// current level again changes nothing.
 			end := s.d.stalls.begin("changing the stream's quality level")
 			s.applyLevel(ctx, s.controllerLevel())
+			end()
+		case locked := <-s.lockEvents:
+			if ctx.Err() != nil {
+				return endCause(ctx)
+			}
+			end := s.d.stalls.begin("following the computer's lock")
+			s.onLockChange(ctx, locked)
 			end()
 		case <-ctx.Done():
 			return endCause(ctx)
@@ -1647,11 +1675,11 @@ func (s *session) startPipeline(ctx context.Context) error {
 	go func() {
 		select {
 		case err := <-enc.Errors():
-			s.cancel(err)
+			s.pipelineFailed(enc, err)
 		case <-enc.Done():
 			select {
 			case err := <-enc.Errors():
-				s.cancel(err)
+				s.pipelineFailed(enc, err)
 			default:
 			}
 		case <-ctx.Done():
@@ -1850,9 +1878,16 @@ func (s *session) drainInput() {
 	}
 }
 
-// injectInput injects one datagram's input, confined to the client's screen.
+// injectInput injects one datagram's input, confined to the client's
+// screen. While the computer is locked during the session the input is
+// dropped (pauseInput).
 func (s *session) injectInput(seq uint32, events []dlnet.InputEvent) {
 	if s.ctx.Err() != nil {
+		return
+	}
+	s.inputGate.RLock()
+	defer s.inputGate.RUnlock()
+	if s.inputPaused {
 		return
 	}
 	s.pointerMu.Lock()
@@ -2022,6 +2057,10 @@ func (s *session) HandleRTT(rtt time.Duration) {
 }
 
 func (s *session) handleMessage(ctx context.Context, msg dlnet.Message) {
+	if s.paused && !allowedWhilePaused(msg.Type) {
+		s.reportError(ctx, errLocked)
+		return
+	}
 	switch msg.Type {
 	case dlnet.MsgLaunch:
 		var l dlnet.Launch
@@ -2102,6 +2141,10 @@ func (s *session) handleMessage(ctx context.Context, msg dlnet.Message) {
 			s.reportError(ctx, fmt.Errorf("decode resize: %w", err))
 			return
 		}
+		if s.paused {
+			s.resizePaused(ctx, r.Width, r.Height)
+			return
+		}
 		s.setSize(ctx, r.Width, r.Height)
 	case dlnet.MsgKeepAwake:
 		var k dlnet.KeepAwakeChange
@@ -2137,6 +2180,10 @@ func (s *session) handleMessage(ctx context.Context, msg dlnet.Message) {
 		s.setFPSCap(ctx, fps)
 	case dlnet.MsgReqIDR:
 		s.requestKeyframe()
+	case dlnet.MsgUseDesk:
+		s.useDesk(ctx)
+	case dlnet.MsgUnlock:
+		s.unlockFromClient(ctx)
 	default:
 		slog.Debug("ignoring control message", "type", msg.Type)
 	}
@@ -2247,6 +2294,11 @@ func (s *session) controllerLevel() int {
 // resize stops the pipeline before switching the monitor mode, so the old
 // pipeline never sees the capture change size, then starts a new one.
 func (s *session) resize(ctx context.Context, w, h, fps int) {
+	if s.paused {
+		// No pipeline runs; the next one starts at this size (resume).
+		s.width, s.height, s.fps = w, h, fps
+		return
+	}
 	if !s.stopForRestart() {
 		return
 	}
@@ -2409,9 +2461,12 @@ func (s *session) closeVirtualScreen(ctx context.Context) {
 }
 
 // mirroring is SessionInfo.Mirroring: the connector of the monitor the
-// session mirrors or stands in for, empty for the own screen.
+// session mirrors or stands in for, empty for the own screen. A paused
+// session names the one it shows again after the unlock.
 func (s *session) mirroring() string {
 	switch {
+	case s.paused:
+		return s.pausedMirror
 	case s.capture == nil || s.ownScreen():
 		return ""
 	case s.standIn != "":
@@ -2468,6 +2523,7 @@ func (s *session) sessionInfo(ctx context.Context) dlnet.SessionInfo {
 		Monitors: monitors, Mirroring: s.mirroring(), Keysyms: s.currentTyper() != nil,
 		Mic: s.micState(), Tiles: s.tilesOn(), TilesUDP: s.tilesUDP(), Mouse: s.mouseInfo(ctx),
 		ScrollPx: s.currentScroller() != nil, Pointer: s.pointerApart, Stream: true,
+		Paused: s.pausedState(), UseDesk: s.useDeskOffered(),
 	}
 }
 
@@ -2518,6 +2574,14 @@ func (s *session) deskOffState() *bool {
 	return &off
 }
 
+// useDeskOffered is SessionInfo.UseDesk: the session keeps the desk's
+// monitors dark beside the client's own screen because it found the desk
+// locked, so the client cannot turn them on (deskOffState) but can lock the
+// computer for someone at the desk to unlock (MsgUseDesk).
+func (s *session) useDeskOffered() bool {
+	return !s.paused && s.keepsDeskDark() && s.captured != "" && s.ownAlone
+}
+
 // primaryState is SessionInfo.Primary: whether the own screen is primary,
 // or nil when the session cannot move the primary: it has no own screen in
 // the layout, or that screen is the only monitor on, so a switch to give the
@@ -2548,15 +2612,16 @@ func (s *session) pointAtClientScreen() {
 
 // ownScale is the own screen's applied scale, zero when mirroring.
 func (s *session) ownScale() float64 {
-	if s.ownScreen() {
+	if s.ownScreen() || (s.paused && s.pausedOwn) {
 		return s.appliedScale
 	}
 	return 0
 }
 
-// screenMode names what the client sees, for its HUD and settings.
+// screenMode names what the client sees, for its HUD and settings; a
+// paused session, what it shows again after the unlock.
 func (s *session) screenMode() string {
-	if s.ownScreen() {
+	if s.ownScreen() || (s.paused && s.pausedOwn) {
 		return dlnet.ScreenOwn
 	}
 	return dlnet.ScreenMirror

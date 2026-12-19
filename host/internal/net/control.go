@@ -104,6 +104,13 @@ const (
 	// MsgCursor gives the desk pointer's shape (CursorShape) to a client
 	// that draws the pointer itself, whenever it changes.
 	MsgCursor = "cursor"
+	// MsgUseDesk locks the computer so that whoever is at the desk can
+	// unlock it there and use it beside the client's screen
+	// (SessionInfo.UseDesk). It has no payload.
+	MsgUseDesk = "use_desk"
+	// MsgUnlock unlocks the computer from the client while the session
+	// waits for an unlock (SessionInfo.Paused). It has no payload.
+	MsgUnlock = "unlock"
 	MsgReqIDR = "req_idr"
 	MsgError  = "error"
 )
@@ -318,7 +325,20 @@ type SessionInfo struct {
 	// Stream is set when the host takes MsgStream. Clients apply a new
 	// preset, codec or screen by connecting again to hosts that leave it out.
 	Stream bool `json:"stream,omitempty"`
+	// Paused is PausedLocked while the computer is locked during the
+	// session: GNOME stopped the screen cast, no frames come, the host drops
+	// the client's input, and the session goes on once the computer is
+	// unlocked at the desk or by MsgUnlock. Empty otherwise and from older
+	// hosts, whose sessions end when the computer locks.
+	Paused string `json:"paused,omitempty"`
+	// UseDesk is set when the session keeps the desk's monitors dark beside
+	// the client's own screen because it found the desk locked, and takes
+	// MsgUseDesk. Clients offer Use the Desk only then.
+	UseDesk bool `json:"use_desk,omitempty"`
 }
+
+// PausedLocked is SessionInfo.Paused while the computer is locked.
+const PausedLocked = "locked"
 
 // MonitorInfo is a monitor that is on: its connector, its current mode in
 // physical pixels and whether it is GNOME's primary monitor.

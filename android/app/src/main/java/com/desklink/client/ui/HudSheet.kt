@@ -116,6 +116,9 @@ interface HudActions {
     /** Turns the desk's monitors off for the session, or on again. */
     fun setDeskOff(off: Boolean)
 
+    /** Locks the computer, so it can be unlocked at the desk and used beside the tablet. */
+    fun useDesk()
+
     /** Turns the microphone on or off, asking for the permission first when needed. */
     fun setMic(on: Boolean)
 
@@ -274,6 +277,18 @@ private fun ScreenSection(screen: HudScreen, actions: HudActions) {
         screen.deskOff?.let { off ->
             Tip(stringResource(R.string.desk_off_explain)) {
                 SwitchRow(stringResource(R.string.label_desk_off), stringResource(R.string.hud_desk_off_short), off, actions::setDeskOff, minHeight = ROW)
+            }
+        }
+        // A desk the session found locked stays dark until someone unlocks
+        // it there, so the sheet offers to lock it instead of a switch.
+        if (screen.useDesk) {
+            Tip(stringResource(R.string.use_desk_explain)) {
+                SettingRow(
+                    stringResource(R.string.label_use_desk), stringResource(R.string.hud_use_desk_short),
+                    Modifier.clickable(role = Role.Button, onClick = actions::useDesk), minHeight = ROW,
+                ) {
+                    Text(stringResource(R.string.action_lock), style = MaterialTheme.typography.labelLarge, color = DeskTheme.colors.link)
+                }
             }
         }
     }

@@ -88,7 +88,8 @@ func TestWindowSmoke(t *testing.T) {
 	var rows, markupRows, nearbyRows, hostsAfterPairNearby, width int
 	var transferCardShown, imageOnClipboard, settingsBefore, settingsAfter bool
 	var decodeErr error
-	var own, mirror settingsState
+	var own, mirror, dark settingsState
+	var lockedShown, lockedHidden bool
 	var defaultScale float64
 	shown := make(chan uint64, 64)
 	app := adw.NewApplication(AppID+".Smoke", gio.ApplicationNonUnique)
@@ -121,6 +122,15 @@ func TestWindowSmoke(t *testing.T) {
 			Monitors: []dlnet.MonitorInfo{{Connector: "DP-5", Width: 2560, Height: 1440, Refresh: 60, Primary: true}, {Connector: "eDP-1", Width: 2560, Height: 1600, Refresh: 120}}}, 1.5,
 			client.Settings{})
 		mirror = readSettings(w.stream.settings)
+		// A desk the session found locked stays dark: Use the Desk instead
+		// of Screens Off.
+		w.stream.settings.show(dlnet.SessionInfo{Codec: "av1", Screen: dlnet.ScreenOwn, Scale: 2, UseDesk: true, Stream: true}, 2, client.Settings{})
+		dark = readSettings(w.stream.settings)
+		// The locked card shows while the session is paused, and only then.
+		w.stream.showPaused(dlnet.SessionInfo{Paused: dlnet.PausedLocked})
+		lockedShown = w.stream.lockedCard.Visible()
+		w.stream.showPaused(dlnet.SessionInfo{})
+		lockedHidden = !w.stream.lockedCard.Visible()
 		defaultScale = requestScale(store.Settings(paired.ID).Scale, w.stream.monitorScale())
 		// A host's settings dialog opens with its saved settings and saves
 		// nothing by opening.
@@ -194,6 +204,12 @@ func TestWindowSmoke(t *testing.T) {
 	if wantMirror := (settingsState{quality: "auto", codec: "av1", screenHint: true, screen: dlnet.ScreenMirror, monitor: "eDP-1", monitors: 2, keepAwake: "return"}); mirror != wantMirror {
 		t.Errorf("settings for a mirrored monitor %+v, want %+v", mirror, wantMirror)
 	}
+	if wantDark := (settingsState{quality: "auto", codec: "av1", screen: dlnet.ScreenOwn, scaleShown: true, scale: "200%", useDeskShown: true, keepAwake: "off"}); dark != wantDark {
+		t.Errorf("settings for a desk kept dark %+v, want %+v", dark, wantDark)
+	}
+	if !lockedShown || !lockedHidden {
+		t.Errorf("the locked card shows %v while paused and hides %v after, want both", lockedShown, lockedHidden)
+	}
 	for _, h := range store.Hosts() {
 		if h.Monitor != "" || h.Settings != nil {
 			t.Errorf("showing the host's settings saved monitor %q and settings %+v for %s", h.Monitor, h.Settings, h.Name)
@@ -257,6 +273,7 @@ type settingsState struct {
 	screenHint                          bool
 	screen                              string
 	scaleShown, primaryShown, deskShown bool
+	useDeskShown                        bool
 	scale, keepAwake                    string
 	monitor                             string
 	monitors                            uint
@@ -271,6 +288,7 @@ func readSettings(s *screenSettings) settingsState {
 		scaleShown:   s.scaleRow.Visible(),
 		primaryShown: s.primary.Visible(),
 		deskShown:    s.deskOff.Visible(),
+		useDeskShown: s.useDesk.Visible(),
 		keepAwake:    s.keepAwake.ActiveName(),
 	}
 	if st.scaleShown {
